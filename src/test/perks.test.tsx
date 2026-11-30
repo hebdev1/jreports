@@ -38,6 +38,7 @@ const db = vi.hoisted(() => {
     rpc: async (fn: string) => {
       if (fn === 'member_membership') return { data: tables.membership ?? [], error: null };
       if (fn === 'member_payments') return { data: [], error: null };
+      if (fn === 'member_profile') return { data: [{ member_no: 'JR-M-1003', display_name: 'Marie Joseph', credit_name: '', show_in_credits: false, created_at: '2026-11-30T00:00:00Z' }], error: null };
       return { data: 0, error: null };
     },
   };
@@ -105,6 +106,33 @@ describe('live sessions', () => {
     expect(isOver({ starts_at: '2026-12-01T10:00:00Z', ends_at: null }, now)).toBe(false); // within 3 h
     expect(isOver({ starts_at: '2026-12-01T08:00:00Z', ends_at: null }, now)).toBe(true);
     expect(isOver({ starts_at: '2026-12-01T08:00:00Z', ends_at: '2026-12-01T13:00:00Z' }, now)).toBe(false);
+  });
+});
+
+describe('account dashboard', () => {
+  it('shows a VIP member their plan, next session and briefings, without the site’s footer', async () => {
+    db.tables.membership = [VIP_ROW];
+    db.tables.member_events = [{ title: 'EP 52 premiere', starts_at: new Date(Date.now() + 86_400_000).toISOString(), ends_at: null }];
+    db.tables.briefings = [{ id: 'b1', title: 'From Port-au-Prince' }];
+    renderAt('/account');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome, Marie' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('link', { name: /^Your plan/ })).toHaveTextContent('VIP'));
+    await waitFor(() => expect(screen.getByRole('link', { name: /^Next live session/ })).toHaveTextContent('EP 52 premiere'));
+    expect(screen.getByRole('link', { name: /1 letter/ })).toHaveAttribute('href', '/account/briefings/b1');
+    expect(screen.getAllByText('JR-M-1003').length).toBeGreaterThan(0);
+    // The sidebar replaces the site's header; no newsletter, guest section or footer.
+    const nav = screen.getByRole('navigation', { name: 'Account' });
+    expect(within(nav).getByRole('link', { name: 'Live sessions' })).toHaveAttribute('href', '/account/live');
+    expect(screen.getByRole('link', { name: 'Back to the site' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'The James Reports briefing' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+  });
+
+  it('counts plans waiting for a payment in the menu', async () => {
+    db.tables.membership = [{ ...VIP_ROW, status: 'pending_payment', paid_at: null, paid_through: null }];
+    renderAt('/account');
+    expect(await screen.findByRole('link', { name: 'Membership (1 waiting for payment)' })).toHaveAttribute('href', '/account/membership');
   });
 });
 

@@ -188,6 +188,10 @@ describe('account pages', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/account/sign-in');
     expect(router.state.location.search).toBe('?next=%2Faccount%2Fprofile');
+    // Just the brand and the form: none of the site's header, newsletter or footer.
+    expect(screen.getByRole('link', { name: 'Back to the site' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'The James Reports briefing' })).not.toBeInTheDocument();
   });
 
   it('checks the form, then signs in and returns to the page', async () => {

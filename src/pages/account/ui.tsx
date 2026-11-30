@@ -1,9 +1,10 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { Link, Navigate, NavLink, useLocation } from 'react-router';
+import { useContext, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Link, Navigate, useLocation } from 'react-router';
 import { EYEBROW, Spinner } from '../../components/ui';
 import { loadMemberClient, useMember, useMemberSettled, type MemberUser } from '../../lib/member/session';
 import type { MemberClient } from '../../lib/member/client';
 import { sx } from '../../lib/sx';
+import { AccountDataContext } from './data';
 
 /** Account pages are personal: keep them out of search results. */
 export function useNoIndex() {
@@ -89,35 +90,33 @@ export function RequireMember({ children }: Readonly<{ children: (user: MemberUs
   return <Navigate to={`/account/sign-in?next=${encodeURIComponent(pathname + search)}`} replace />;
 }
 
-const NAV: Array<[string, string]> = [
-  ['/account', 'Overview'],
-  ['/account/membership', 'Membership'],
-  ['/account/live', 'Live'],
-  ['/account/briefings', 'Briefings'],
-  ['/account/profile', 'Profile & settings'],
-];
+export function initialOf(name: string, email: string): string {
+  return (name || email).trim().charAt(0).toUpperCase() || '?';
+}
 
-/** Page frame for the signed-in account pages. */
+/**
+ * Page frame for the signed-in account pages: the title, a line under it,
+ * and the member's initial linking to their settings. The sidebar around it
+ * comes from the account layout.
+ */
 export function AccountShell({ title, intro, children }: Readonly<{ title: string; intro?: ReactNode; children: ReactNode }>) {
+  const member = useMember();
+  const shared = useContext(AccountDataContext);
+  const saved = shared?.profile.status === 'ready' ? shared.profile.profile.display_name : '';
+  const initial = member.status === 'signed_in' ? initialOf(saved || member.user.displayName, member.user.email) : null;
   return (
-    <div className="wrap" style={sx('max-width:1120px;margin:0 auto;padding:56px 32px 96px')}>
-      <div style={sx('display:flex;flex-direction:column;gap:10px;margin-bottom:28px')}>
-        <span style={sx(EYEBROW + ';color:#D21034')}>Your account</span>
-        <h1 style={sx("margin:0;font-family:'Playfair Display',serif;font-size:clamp(32px,4vw,46px);font-weight:700;letter-spacing:-0.02em;line-height:1.08;color:#0B1F5C")}>{title}</h1>
-        {intro && <p style={sx('margin:0;font-size:16px;line-height:1.6;color:#4A5578;max-width:640px')}>{intro}</p>}
+    <div className="acct-page">
+      <div style={sx('display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:28px')}>
+        <div style={sx('display:flex;flex-direction:column;gap:6px;min-width:0')}>
+          <h1 style={sx("margin:0;font-family:'Playfair Display',serif;font-size:clamp(28px,3vw,36px);font-weight:700;letter-spacing:-0.02em;line-height:1.1;color:#0B1F5C")}>{title}</h1>
+          {intro && <p style={sx('margin:0;font-size:15px;line-height:1.6;color:#4A5578;max-width:640px')}>{intro}</p>}
+        </div>
+        {initial && (
+          <Link to="/account/profile" className="acct-avatar acct-head-avatar" aria-label="Profile & settings" title="Profile & settings">
+            {initial}
+          </Link>
+        )}
       </div>
-      <nav aria-label="Account" style={sx('display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #E4E8F2;margin-bottom:32px')}>
-        {NAV.map(([to, label]) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to !== '/account/briefings'}
-            style={({ isActive }) => ({ ...sx('padding:10px 14px;font-size:14px;font-weight:600;margin-bottom:-1px'), color: isActive ? '#0B1F5C' : '#4A5578', borderBottom: `2px solid ${isActive ? '#D21034' : 'transparent'}` })}
-          >
-            {label}
-          </NavLink>
-        ))}
-      </nav>
       {children}
     </div>
   );
