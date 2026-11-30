@@ -7,7 +7,7 @@ import { PreviewBanner, previewLabel, SignInToPreview, usePreviewNoindex } from 
 import { EYEBROW, LoadError, Skeleton } from '../components/ui';
 import { toApiError, type ApiError } from '../lib/api';
 import { AccessBadge, MembersDoor } from '../components/MembersDoor';
-import { useChannelUrl, useConfig, useEpisodes, useTeasers, useVipCredits } from '../lib/content';
+import { useChannelUrl, useConfig, useEpisodes, useMemberTier, useTeasers, useVipCredits } from '../lib/content';
 import { useEpisodeVideo } from '../lib/memberVideo';
 import { clock, shortDate } from '../lib/format';
 import { fetchEpisodePreview, type EpisodePreview } from '../lib/preview';
@@ -114,6 +114,8 @@ function EpisodeView({ ep, banner, preview = false }: Readonly<{ ep: Ep; banner?
   const hasVideo = Boolean(video || ep.youtubeId);
   const poster = ep.image ?? slot('episodeDefault');
   const supporters = status === 'ready' ? cfg.fundraising.supportersCount : null;
+  // Supporters and VIP members are thanked rather than asked to join.
+  const isMember = useMemberTier() >= 1;
 
   useEffect(() => {
     if (share === 'idle') return;
@@ -263,14 +265,26 @@ function EpisodeView({ ep, banner, preview = false }: Readonly<{ ep: Ep; banner?
         {/* The design's "Transcript" box promised transcripts that don't exist yet; it comes back with them. */}
         <div style={sx('display:flex;flex-direction:column;gap:24px')}>
           <div className="on-dark" style={sx('background:#0B1F5C;color:#F7F8FC;border-radius:12px;padding:28px;display:flex;flex-direction:column;gap:14px')}>
-            <h2 style={sx("margin:0;font-family:'Playfair Display',serif;font-size:24px;font-weight:700")}>Made possible by viewers like you</h2>
+            <h2 style={sx("margin:0;font-family:'Playfair Display',serif;font-size:24px;font-weight:700")}>{isMember ? 'Thank you for making this possible' : 'Made possible by viewers like you'}</h2>
             <p style={sx('margin:0;font-size:15px;line-height:1.55;color:#C3CCE6')}>
-              {supporters !== null ? `This episode was funded by ${supporters.toLocaleString('en-US')} monthly supporters.` : 'This episode was funded by monthly supporters like you.'}
+              {isMember
+                ? supporters !== null
+                  ? `This episode was funded by ${supporters.toLocaleString('en-US')} monthly supporters, you among them.`
+                  : 'Your membership helps fund episodes like this one.'
+                : supporters !== null
+                  ? `This episode was funded by ${supporters.toLocaleString('en-US')} monthly supporters.`
+                  : 'This episode was funded by monthly supporters like you.'}
             </p>
             <VipCredits />
-            <Link to="/support" className="press h-red" style={sx('align-self:flex-start;background:#D21034;color:#FFFFFF;border:0;border-radius:999px;padding:12px 20px;font-size:14px;font-weight:600;cursor:pointer')}>
-              Become a supporter
-            </Link>
+            {isMember ? (
+              <Link to="/account/membership" className="h-pink-text" style={sx('align-self:flex-start;color:#FFFFFF;font-size:14px;font-weight:600;border-bottom:1px solid rgba(247,248,252,0.5);padding-bottom:2px')}>
+                Your membership
+              </Link>
+            ) : (
+              <Link to="/support" className="press h-red" style={sx('align-self:flex-start;background:#D21034;color:#FFFFFF;border:0;border-radius:999px;padding:12px 20px;font-size:14px;font-weight:600;cursor:pointer')}>
+                Become a supporter
+              </Link>
+            )}
           </div>
         </div>
       </section>

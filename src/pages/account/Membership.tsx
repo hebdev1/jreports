@@ -64,12 +64,13 @@ function MembershipBody({ user }: Readonly<{ user: MemberUser }>) {
 
         {ready && data.status === 'ready' && (
           <>
-            {plans.length === 0 && tier === 0 && <Notice>You have a free account. {cfg.membership.enabled ? 'Choose a plan below to support the reporting and unlock more.' : ''}</Notice>}
+            {/* Only someone without a plan hears about plans: a member who already has one sees it below. */}
+            {plans.length === 0 && tier === 0 && <Notice>You have a free account. {cfg.membership.enabled ? 'Choose a plan below to support the reporting and unlock more.' : 'Paid plans open soon.'}</Notice>}
             {plans.map((r) => (
               <PlanCard key={r.id} row={r} client={ready} payments={cfg.payments} email={user.email} onChange={data.reload} />
             ))}
 
-            {cfg.membership.enabled ? (
+            {cfg.membership.enabled &&
               joinable.length > 0 && (
                 <section aria-labelledby="join-title" style={sx('display:flex;flex-direction:column;gap:14px')}>
                   <h2 id="join-title" style={sx("margin:8px 0 0;font-family:'Playfair Display',serif;font-size:26px;font-weight:700;color:#0B1F5C")}>
@@ -81,10 +82,7 @@ function MembershipBody({ user }: Readonly<{ user: MemberUser }>) {
                     ))}
                   </div>
                 </section>
-              )
-            ) : (
-              <Notice>Paid plans open soon. Your free account is ready for them.</Notice>
-            )}
+              )}
 
             {gifts.length > 0 && (
               <Panel title="Your gifts" id="gifts-title" description="Donations sent with this email address.">

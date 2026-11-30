@@ -137,3 +137,28 @@ describe('no sponsor messages for supporters', () => {
     session.resetMemberForTests();
   });
 });
+
+describe('the episode’s funding box', () => {
+  const OPEN: Episode = { ...EP, id: 'ep-52', title: 'An open episode', access: 'public', videoId: null };
+
+  it('asks visitors to become a supporter', async () => {
+    vi.mocked(api.fetchEpisodes).mockResolvedValue([OPEN]);
+    renderAt('/episodes/ep-52');
+    expect(await screen.findByRole('heading', { name: 'Made possible by viewers like you' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Become a supporter' })).toHaveAttribute('href', '/support');
+  });
+
+  it('thanks a member instead of asking them to join', async () => {
+    const session = await import('../lib/member/session');
+    localStorage.setItem('jr-member-auth', JSON.stringify({ access_token: 't', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1', email: 'm@example.com', email_confirmed_at: 'x' } }));
+    session.resetMemberForTests({ settled: true });
+    vi.mocked(api.fetchEpisodes).mockResolvedValue([OPEN]);
+    vi.mocked(api.fetchMemberTier).mockResolvedValue(2);
+    renderAt('/episodes/ep-52');
+    expect(await screen.findByRole('heading', { name: 'Thank you for making this possible' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Become a supporter' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Your membership' })).toHaveAttribute('href', '/account/membership');
+    localStorage.clear();
+    session.resetMemberForTests();
+  });
+});

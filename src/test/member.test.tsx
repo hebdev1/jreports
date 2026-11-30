@@ -319,8 +319,18 @@ describe('membership page', () => {
   it('says plans open soon while accounts are closed', async () => {
     memberRpc([]);
     renderAt('/account/membership');
-    expect(await screen.findByText('Paid plans open soon. Your free account is ready for them.')).toBeInTheDocument();
+    expect(await screen.findByText('You have a free account. Paid plans open soon.')).toBeInTheDocument();
     expect(inMain().queryByRole('button', { name: /Choose/ })).not.toBeInTheDocument();
+  });
+
+  it('doesn’t tell a member who has a plan that plans open soon', async () => {
+    memberRpc([
+      { id: 'r1', reference: 'JR-VIP-1001', kind: 'vip', frequency: 'monthly', amount_cents: 4599, total_cents: 4599, method: 'Zelle', status: 'paid', source: 'manual', created_at: '2026-11-30T00:00:00Z', paid_at: '2026-11-30T00:00:00Z', paid_through: '2099-12-30T00:00:00Z', cancel_at_period_end: false, cancel_requested_at: null },
+    ]);
+    renderAt('/account/membership');
+    expect(await screen.findByText('Your plan: VIP.')).toBeInTheDocument();
+    expect(inMain().queryByText(/Paid plans open soon/)).not.toBeInTheDocument();
+    expect(inMain().queryByText(/You have a free account/)).not.toBeInTheDocument();
   });
 });
 
