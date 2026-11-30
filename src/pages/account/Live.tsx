@@ -130,7 +130,7 @@ function EventCard({ event, client, replied, onChange }: Readonly<{ event: Membe
   };
 
   return (
-    <section aria-labelledby={`ev-${event.id}`} className="card-pad" style={sx('background:#FFFFFF;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,0.07);padding:26px;display:flex;flex-direction:column;gap:12px;border-left:4px solid #D21034')}>
+    <section aria-labelledby={`ev-${event.id}`} className="card-pad" style={sx('background:#FFFFFF;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,0.07);padding:26px;display:flex;flex-direction:column;gap:12px')}>
       <div style={sx('display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline')}>
         <span style={sx(EYEBROW + ';color:#D21034')}>
           {KIND_LABEL[event.kind]}
