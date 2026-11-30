@@ -26,6 +26,7 @@ function ProfileBody({ user }: Readonly<{ user: MemberUser }>) {
         {profile.status === 'error' && <LoadError message="We couldn’t load your profile." onRetry={profile.retry} />}
         {profile.status === 'loading' && client !== 'error' && <Skeleton count={1} css="height:180px" />}
         {ready && profile.status === 'ready' && <NamePanel client={ready} user={user} profile={profile.profile} onSaved={profile.set} />}
+        {ready && profile.status === 'ready' && <CreditsPanel client={ready} user={user} profile={profile.profile} onSaved={profile.set} />}
         {ready && <EmailPanel client={ready} user={user} />}
         {ready && <PasswordPanel client={ready} />}
         {ready && <BriefingPanel client={ready} user={user} />}
@@ -67,6 +68,46 @@ function NamePanel({ client, user, profile, onSaved }: Readonly<{ client: Member
         {saved && <Notice tone="success">Saved.</Notice>}
         <Button type="submit" busy={busy} style={{ alignSelf: 'flex-start' }}>
           Save name
+        </Button>
+      </form>
+    </Panel>
+  );
+}
+
+/** VIP members choose whether, and how, they are thanked on episode pages. */
+function CreditsPanel({ client, user, profile, onSaved }: Readonly<{ client: MemberClient; user: MemberUser; profile: MemberProfile; onSaved: (p: MemberProfile) => void }>) {
+  const [show, setShow] = useState(profile.show_in_credits);
+  const [name, setName] = useState(profile.credit_name);
+  const [alert, setAlert] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const t = name.trim();
+    if (t.length > 80) return setAlert('Use at most 80 characters.');
+    setBusy(true);
+    setAlert(null);
+    setSaved(false);
+    const { error } = await client.from('member_profiles').update({ show_in_credits: show, credit_name: t }).eq('user_id', user.id);
+    setBusy(false);
+    if (error) return setAlert('We couldn’t save this. Please try again.');
+    onSaved({ ...profile, show_in_credits: show, credit_name: t });
+    setSaved(true);
+  };
+
+  return (
+    <Panel title="Your name in the credits" id="credits-title" description="A VIP Club benefit: while your VIP membership is active, episode pages thank you by name. Nothing is shown unless you turn it on.">
+      <form onSubmit={onSubmit} noValidate style={sx('display:flex;flex-direction:column;gap:14px')}>
+        <label style={sx('display:flex;gap:10px;align-items:center;font-size:15px;font-weight:600;color:#0B1F5C;cursor:pointer')}>
+          <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} style={sx('accent-color:#D21034;width:18px;height:18px')} />
+          Thank me by name in the credits
+        </label>
+        {show && <Field label="Name to show" hint={`Leave empty to use “${profile.display_name || 'your name'}”.`} value={name} onChange={(e) => setName(e.target.value)} wrapCss="display:flex;flex-direction:column;gap:6px;max-width:360px" />}
+        <FormAlert message={alert} />
+        {saved && <Notice tone="success">Saved.</Notice>}
+        <Button type="submit" variant="secondary" busy={busy} style={{ alignSelf: 'flex-start' }}>
+          Save
         </Button>
       </form>
     </Panel>

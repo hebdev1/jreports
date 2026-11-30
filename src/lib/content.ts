@@ -1,4 +1,4 @@
-import { fetchArchive, fetchEpisodes, fetchMemberTier, fetchReports, fetchSiteConfig, fetchSponsors, fetchTeasers } from './api';
+import { fetchArchive, fetchEpisodes, fetchMemberTier, fetchReports, fetchSiteConfig, fetchSponsors, fetchTeasers, fetchVipCredits } from './api';
 import { useMember } from './member/session';
 import { useResource } from './resource';
 import { DEFAULT_CONFIG, type ImageSlot, type SiteConfig } from './siteConfig';
@@ -11,6 +11,8 @@ export const useSponsors = () => useResource('sponsors', fetchSponsors);
 export const useSiteConfig = () => useResource('config', fetchSiteConfig);
 /** Members-only and early-access items the visitor can't open yet. */
 export const useTeasers = () => useResource('teasers', fetchTeasers);
+/** VIP members thanked in the credits. */
+export const useVipCredits = () => useResource('credits', fetchVipCredits);
 
 /** The visitor's plan level: 0 free or signed out, 1 Supporter, 2 VIP. */
 export function useMemberTier(): 0 | 1 | 2 {

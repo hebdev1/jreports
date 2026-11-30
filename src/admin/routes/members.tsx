@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Search, UserRound } from 'lucide-react';
+import { ArrowLeft, Copy, Search, UserRound } from 'lucide-react';
+import { toast } from 'sonner';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { EmptyState, ErrorState, Forbidden, LoadingBlock, Page, PageHeader, Panel, StatusBadge, usePageTitle } from '@/admin/components/common';
@@ -95,7 +96,27 @@ export function MembersPage() {
 
   return (
     <Page width="wide">
-      <PageHeader title="Members" description="Accounts created on the website. A plan (Supporter or VIP) comes from a membership with paid time left; record payments in Memberships." />
+      <PageHeader
+        title="Members"
+        description="Accounts created on the website. A plan (Supporter or VIP) comes from a membership with paid time left; record payments in Memberships."
+        actions={
+          <Button
+            variant="outline"
+            onClick={async () => {
+              const { data, error } = await sb.rpc('vip_credits');
+              if (error) return toast.error('The credits list couldn’t be loaded.');
+              const names = ((data ?? []) as Array<{ name: string }>).map((r) => r.name);
+              if (names.length === 0) return toast.info('No VIP member has chosen to be in the credits yet.');
+              await navigator.clipboard.writeText(names.join('\n')).then(
+                () => toast.success(`${names.length} name${names.length === 1 ? '' : 's'} copied for the episode credits.`),
+                () => toast.error('Couldn’t copy.'),
+              );
+            }}
+          >
+            <Copy aria-hidden="true" /> Copy VIP credits
+          </Button>
+        }
+      />
       <div className="mb-4 flex justify-end">
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

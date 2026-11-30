@@ -21,6 +21,7 @@ vi.mock('../lib/api', async (importOriginal) => {
     fetchSponsors: vi.fn(async () => []),
     fetchSiteConfig: vi.fn(async () => ({ config: structuredClone(DEFAULT_CONFIG), media: {} })),
     fetchTeasers: vi.fn(async () => []),
+    fetchVipCredits: vi.fn(async () => []),
     fetchMemberTier: vi.fn(async () => 0),
   };
 });

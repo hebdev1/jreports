@@ -7,7 +7,7 @@ import { PreviewBanner, previewLabel, SignInToPreview, usePreviewNoindex } from 
 import { EYEBROW, LoadError, Skeleton } from '../components/ui';
 import { toApiError, type ApiError } from '../lib/api';
 import { AccessBadge, MembersDoor } from '../components/MembersDoor';
-import { useChannelUrl, useConfig, useEpisodes, useTeasers } from '../lib/content';
+import { useChannelUrl, useConfig, useEpisodes, useTeasers, useVipCredits } from '../lib/content';
 import { useEpisodeVideo } from '../lib/memberVideo';
 import { clock, shortDate } from '../lib/format';
 import { fetchEpisodePreview, type EpisodePreview } from '../lib/preview';
@@ -51,6 +51,18 @@ function Published({ id }: Readonly<{ id: string | undefined }>) {
     );
   if (!ep) return <LockedOrMissing id={id} />;
   return <EpisodeView key={ep.id} ep={ep} />;
+}
+
+/** VIP members who chose to be thanked by name (Profile & settings in their account). */
+function VipCredits() {
+  const credits = useVipCredits();
+  if (credits.status !== 'ready' || credits.data.length === 0) return null;
+  return (
+    <p style={sx('margin:0;font-size:14px;line-height:1.6;color:#EEF1F8')}>
+      <span style={sx(EYEBROW + ';display:block;color:#FF8A9B;margin-bottom:4px')}>Thanks to our VIP members</span>
+      {credits.data.join(' · ')}
+    </p>
+  );
 }
 
 /** An episode the visitor's plan doesn't open shows its door; anything else is a 404. */
@@ -265,6 +277,7 @@ function EpisodeView({ ep, banner, preview = false }: Readonly<{ ep: Ep; banner?
             <p style={sx('margin:0;font-size:15px;line-height:1.55;color:#C3CCE6')}>
               {supporters !== null ? `This episode was funded by ${supporters.toLocaleString('en-US')} monthly supporters.` : 'This episode was funded by monthly supporters like you.'}
             </p>
+            <VipCredits />
             <Link to="/support" className="press h-red" style={sx('align-self:flex-start;background:#D21034;color:#FFFFFF;border:0;border-radius:999px;padding:12px 20px;font-size:14px;font-weight:600;cursor:pointer')}>
               Become a supporter
             </Link>

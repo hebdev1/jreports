@@ -12,6 +12,7 @@ import { MediaPage } from './routes/media';
 import { NotFoundPage } from './routes/not-found';
 import { OverviewPage } from './routes/overview';
 import { MemberPage, MembersPage } from './routes/members';
+import { BriefingAdminPage, BriefingsAdminPage, EventPage, EventsPage } from './routes/perks';
 import { PledgePage, PledgeRedirect, SupportersPage, VipRedirect } from './routes/supporters';
 import { AboutSettingsPage, BrandSettingsPage, HeaderSettingsPage, HomeSettingsPage, MembersSettingsPage, WatchSettingsPage } from './routes/site';
 import { TeamPage } from './routes/team';
@@ -79,6 +80,22 @@ export const adminRoutes: RouteObject[] = [
             children: [
               { index: true, element: <MembersPage /> },
               { path: ':id', element: <MemberPage /> },
+            ],
+          },
+          {
+            path: 'live',
+            handle: { crumb: 'Live sessions' },
+            children: [
+              { index: true, element: <EventsPage /> },
+              { path: ':id', element: <EventPage /> },
+            ],
+          },
+          {
+            path: 'briefings',
+            handle: { crumb: 'Briefings' },
+            children: [
+              { index: true, element: <BriefingsAdminPage /> },
+              { path: ':id', element: <BriefingAdminPage /> },
             ],
           },
           {

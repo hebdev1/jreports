@@ -125,6 +125,13 @@ The database enforces this, not the page: a visitor or member outside the plan g
 
 **No sponsor messages.** Signed-in Supporters and VIP members don’t see the home page’s sponsor card. The thank-you block stays.
 
+### Live sessions, Briefings and credits (VIP benefits)
+
+- **Members & supporters → Live sessions:** premieres, the monthly live Q&A and events. Each has a start time (in your time zone; members see theirs), a description, a **join link** (Zoom, a members-only stream…), and who it is for (*VIP members* or *Supporters and VIP members*). Members see a session, and its link, in their account under **Live** only when their plan includes it. Turn on **Members can ask to attend** for events with limited places: members tap “I’d like to attend”, and the session page lists them with an “Email everyone (Bcc)” button.
+- **Members & supporters → Briefings:** the VIP briefing. Write the letter (same editor as report articles), choose its language and who it is for, then publish. Members read it in their account under **Briefings**. It isn’t emailed yet: that needs email delivery (SMTP) first.
+- **Credits:** in **Profile & settings**, a VIP member can choose to be thanked by name (and how). Episode pages then list current VIP members who opted in. **Members → Copy VIP credits** copies the same list for the credits of a video.
+- Editors save drafts of sessions and briefings; admins publish, unpublish and delete them.
+
 ### Episode videos
 
 In an episode, **Watch and listen → Video file → Choose video** picks a video from the library or uploads a new one.

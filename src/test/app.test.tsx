@@ -18,6 +18,7 @@ vi.mock('../lib/api', async (importOriginal) => {
     fetchSponsors: vi.fn(async () => []),
     fetchSiteConfig: vi.fn(),
     fetchTeasers: vi.fn(async () => []),
+    fetchVipCredits: vi.fn(async () => []),
     fetchMemberTier: vi.fn(async () => 0),
     subscribeNewsletter: vi.fn(async () => undefined),
     submitBookingRequest: vi.fn(async () => 'JR-2601'),

@@ -1,4 +1,4 @@
-﻿import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,6 +37,7 @@ vi.mock('../lib/api', async (importOriginal) => {
     fetchSiteConfig: vi.fn(),
     submitPledge: vi.fn(async () => 'JR-S-1001'),
     fetchTeasers: vi.fn(async () => []),
+    fetchVipCredits: vi.fn(async () => []),
     fetchMemberTier: vi.fn(async () => 0),
   };
 });

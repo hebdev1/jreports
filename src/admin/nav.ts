@@ -1,6 +1,8 @@
 import {
   Archive,
   CalendarCheck,
+  CalendarClock,
+  ScrollText,
   Clapperboard,
   Crown,
   FileSignature,
@@ -87,6 +89,8 @@ export const NAV: NavGroup[] = [
       { title: 'Members', to: '/admin/members', icon: UserRound, permission: 'view', keywords: ['accounts', 'users', 'sign-ups', 'profiles'] },
       { title: 'Memberships', to: '/admin/memberships', icon: Crown, permission: 'view', badge: 'memberships_attention', keywords: ['vip', 'vip club', 'supporter', 'plans', 'pledges', 'subscription', 'renewals', 'payments'] },
       { title: 'Donations', to: '/admin/donations', icon: HandHeart, permission: 'view', badge: 'donations_unpaid', keywords: ['donate', 'gifts', 'donors', 'pledges', 'payments', 'fundraising'] },
+      { title: 'Live sessions', to: '/admin/live', icon: CalendarClock, permission: 'view', keywords: ['premiere', 'q&a', 'zoom', 'events', 'gala', 'rsvp', 'vip'] },
+      { title: 'Briefings', to: '/admin/briefings', icon: ScrollText, permission: 'view', keywords: ['vip briefing', 'letter', 'newsletter', 'members'] },
     ],
   },
   {

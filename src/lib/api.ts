@@ -162,6 +162,12 @@ export async function fetchTeasers(): Promise<Teaser[]> {
   }));
 }
 
+/** Names VIP members chose to show in the credits (only theirs, only as they wrote them). */
+export async function fetchVipCredits(): Promise<string[]> {
+  const rows = await select(() => client().rpc('vip_credits').abortSignal(signal()));
+  return (rows as Array<{ name: string }>).map((r) => r.name).filter(Boolean);
+}
+
 /** The signed-in member's level (0 free, 1 Supporter, 2 VIP); 0 for visitors. */
 export async function fetchMemberTier(signedIn: boolean): Promise<0 | 1 | 2> {
   if (!signedIn || !supabase) return 0;

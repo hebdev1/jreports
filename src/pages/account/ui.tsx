@@ -92,6 +92,8 @@ export function RequireMember({ children }: Readonly<{ children: (user: MemberUs
 const NAV: Array<[string, string]> = [
   ['/account', 'Overview'],
   ['/account/membership', 'Membership'],
+  ['/account/live', 'Live'],
+  ['/account/briefings', 'Briefings'],
   ['/account/profile', 'Profile & settings'],
 ];
 
@@ -109,7 +111,7 @@ export function AccountShell({ title, intro, children }: Readonly<{ title: strin
           <NavLink
             key={to}
             to={to}
-            end
+            end={to !== '/account/briefings'}
             style={({ isActive }) => ({ ...sx('padding:10px 14px;font-size:14px;font-weight:600;margin-bottom:-1px'), color: isActive ? '#0B1F5C' : '#4A5578', borderBottom: `2px solid ${isActive ? '#D21034' : 'transparent'}` })}
           >
             {label}
