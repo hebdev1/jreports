@@ -6,7 +6,9 @@ import { canPlay, usePlayer } from '../components/player';
 import { PreviewBanner, previewLabel, SignInToPreview, usePreviewNoindex } from '../components/PreviewParts';
 import { EYEBROW, LoadError, Skeleton } from '../components/ui';
 import { toApiError, type ApiError } from '../lib/api';
-import { useChannelUrl, useConfig, useEpisodes } from '../lib/content';
+import { AccessBadge, MembersDoor } from '../components/MembersDoor';
+import { useChannelUrl, useConfig, useEpisodes, useTeasers } from '../lib/content';
+import { useEpisodeVideo } from '../lib/memberVideo';
 import { clock, shortDate } from '../lib/format';
 import { fetchEpisodePreview, type EpisodePreview } from '../lib/preview';
 import { sx } from '../lib/sx';
@@ -47,8 +49,16 @@ function Published({ id }: Readonly<{ id: string | undefined }>) {
         <LoadError message="We couldn’t load this episode." onRetry={episodes.retry} />
       </section>
     );
-  if (!ep) return <NotFound what="episode" />;
+  if (!ep) return <LockedOrMissing id={id} />;
   return <EpisodeView key={ep.id} ep={ep} />;
+}
+
+/** An episode the visitor's plan doesn't open shows its door; anything else is a 404. */
+function LockedOrMissing({ id }: Readonly<{ id: string | undefined }>) {
+  const teasers = useTeasers();
+  if (teasers.status === 'loading') return <Loading />;
+  const teaser = teasers.status === 'ready' ? teasers.data.find((t) => t.entity === 'episodes' && t.id === id) : undefined;
+  return teaser ? <MembersDoor teaser={teaser} /> : <NotFound what="episode" />;
 }
 
 /** /episodes/:id?preview=1, for the team: drafts and pending edits, never indexed. */
@@ -76,18 +86,20 @@ function Preview({ id }: Readonly<{ id: string }>) {
   const r = state.result;
   if (r.status === 'not_found') return <NotFound what="episode" />;
   if (r.status === 'signed_out') return <SignInToPreview what="episodes" />;
-  return <EpisodeView key={r.item.id} ep={r.item} banner={<PreviewBanner label={previewLabel(r.publication, r.hasChanges, 'episode')} editorHref={`/admin/episodes/${encodeURIComponent(r.item.id)}`} />} />;
+  return <EpisodeView key={r.item.id} ep={r.item} preview banner={<PreviewBanner label={previewLabel(r.publication, r.hasChanges, 'episode')} editorHref={`/admin/episodes/${encodeURIComponent(r.item.id)}`} />} />;
 }
 
-function EpisodeView({ ep, banner }: Readonly<{ ep: Ep; banner?: ReactNode }>) {
+function EpisodeView({ ep, banner, preview = false }: Readonly<{ ep: Ep; banner?: ReactNode; preview?: boolean }>) {
   const player = usePlayer();
   const { cfg, status, slot } = useConfig();
   const channel = useChannelUrl();
   const [watchingFrom, setWatchingFrom] = useState<number | null>(null);
   const [share, setShare] = useState<'idle' | 'copied' | 'failed'>('idle');
   const videoRef = useRef<HTMLVideoElement>(null);
+  // A members-only video comes through a short-lived link.
+  const { video } = useEpisodeVideo(ep, preview);
   const hasAudio = canPlay(ep);
-  const hasVideo = Boolean(ep.video || ep.youtubeId);
+  const hasVideo = Boolean(video || ep.youtubeId);
   const poster = ep.image ?? slot('episodeDefault');
   const supporters = status === 'ready' ? cfg.fundraising.supportersCount : null;
 
@@ -99,7 +111,7 @@ function EpisodeView({ ep, banner }: Readonly<{ ep: Ep; banner?: ReactNode }>) {
 
   const startPlayback = (at = 0) => {
     // An uploaded video that is already open just jumps to the chapter.
-    if (ep.video && videoRef.current) {
+    if (video && videoRef.current) {
       videoRef.current.currentTime = at;
       void videoRef.current.play().catch(() => undefined);
       videoRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -134,10 +146,10 @@ function EpisodeView({ ep, banner }: Readonly<{ ep: Ep; banner?: ReactNode }>) {
           </Link>
           <div style={sx('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:48px;align-items:start')}>
             <div style={{ ...sx('position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden;display:grid;place-items:center'), background: TOPIC_COVERS[ep.topic] }}>
-              {watchingFrom !== null && ep.video ? (
+              {watchingFrom !== null && video ? (
                 <video
                   ref={videoRef}
-                  src={ep.video.url}
+                  src={video.url}
                   poster={poster?.url}
                   controls
                   autoPlay
@@ -176,6 +188,7 @@ function EpisodeView({ ep, banner }: Readonly<{ ep: Ep; banner?: ReactNode }>) {
               <div style={sx('display:flex;gap:10px;flex-wrap:wrap')}>
                 <span style={sx(EYEBROW + ';color:#081230;background:#C9D3F2;padding:5px 9px;border-radius:4px')}>{ep.topic}</span>
                 <span style={sx(EYEBROW + ';color:#081230;background:#EEF1F8;padding:5px 9px;border-radius:4px')}>{LANG_NAMES[ep.language]}</span>
+                <AccessBadge access={ep.access} publicAt={ep.publicAt} dark />
               </div>
               <h1 id="ep-title" style={sx("margin:0;font-family:'Playfair Display',serif;font-size:clamp(36px,4.2vw,58px);font-weight:700;letter-spacing:-0.02em;line-height:1.05;text-wrap:balance")}>
                 {ep.title}

@@ -4,7 +4,7 @@ import { ArchiveCard, EpisodeCard, H2, SectionHead, Triangle, UNDERLINE_BTN, You
 import { MediaImg } from '../components/Img';
 import { canPlay, usePlayer } from '../components/player';
 import { EYEBROW, LoadError, Skeleton } from '../components/ui';
-import { useArchive, useChannelUrl, useConfig, useEpisodes, useReports, useSponsors } from '../lib/content';
+import { useArchive, useChannelUrl, useConfig, useEpisodes, useMemberTier, useReports, useSponsors } from '../lib/content';
 import { clock, money, splitAccent, telHref } from '../lib/format';
 import { visibleSections, type HomeSectionKey } from '../lib/siteConfig';
 import { sx } from '../lib/sx';
@@ -383,6 +383,9 @@ function useSponsorsAt(placement: Sponsor['placements'][number]) {
 
 function SponsorAd() {
   const { sponsors, list } = useSponsorsAt('home_feature');
+  // Supporters and VIP members read the site without sponsor messages (the thank-you block stays).
+  const tier = useMemberTier();
+  if (tier >= 1) return null;
   if (sponsors.status === 'ready' && list.length === 0) return null;
   return (
     <section aria-labelledby="sponsor-title" className="wrap" style={sx('max-width:1320px;margin:0 auto;padding:0 32px 88px')}>

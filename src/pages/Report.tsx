@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { MediaImg } from '../components/Img';
+import { MembersDoor } from '../components/MembersDoor';
+import { useTeasers } from '../lib/content';
 import { PreviewBanner, previewLabel, SignInToPreview, usePreviewNoindex } from '../components/PreviewParts';
 import { RichText } from '../components/RichText';
 import { EYEBROW, LoadError, Skeleton } from '../components/ui';
@@ -44,8 +46,16 @@ function Published({ id }: Readonly<{ id: string }>) {
         <LoadError message="We couldn’t load this report." onRetry={report.retry} />
       </section>
     );
-  if (!r) return <NotFound what="report" />;
+  if (!r) return <LockedOrMissing id={id} />;
   return <ReportView report={r} />;
+}
+
+/** A report the visitor's plan doesn't open shows its door; anything else is a 404. */
+function LockedOrMissing({ id }: Readonly<{ id: string }>) {
+  const teasers = useTeasers();
+  if (teasers.status === 'loading') return <Loading />;
+  const teaser = teasers.status === 'ready' ? teasers.data.find((t) => t.entity === 'reports' && t.id === id) : undefined;
+  return teaser ? <MembersDoor teaser={teaser} /> : <NotFound what="report" />;
 }
 
 /** /reports/:id?preview=1, for the team: drafts and pending edits, never indexed. */

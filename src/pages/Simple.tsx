@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { ArchiveCard, H1 } from '../components/blocks';
+import { AccessBadge, MembersOnlyStrip } from '../components/MembersDoor';
 import { EYEBROW, LoadError, Skeleton } from '../components/ui';
 import { useArchive, useReports } from '../lib/content';
 import { shortDate } from '../lib/format';
@@ -22,8 +23,11 @@ export function Reports() {
         {reports.status === 'ready' &&
           reports.data.map((r) => (
             <article key={r.id} style={sx('display:flex;flex-direction:column;gap:12px;padding-top:24px;border-top:2px solid #0B1F5C')}>
-              <div style={sx('display:flex;justify-content:space-between;gap:12px')}>
-                <span style={sx(EYEBROW + ';color:#00209F')}>{r.topic}</span>
+              <div style={sx('display:flex;justify-content:space-between;gap:12px;align-items:center')}>
+                <span style={sx('display:flex;gap:10px;align-items:center;flex-wrap:wrap')}>
+                  <span style={sx(EYEBROW + ';color:#00209F')}>{r.topic}</span>
+                  <AccessBadge access={r.access} publicAt={r.publicAt} />
+                </span>
                 <time dateTime={r.publishedOn} style={sx('font-size:12px;color:#6B6B6B')}>
                   {shortDate(r.publishedOn)}
                 </time>
@@ -50,6 +54,7 @@ export function Reports() {
             </article>
           ))}
       </div>
+      <MembersOnlyStrip entity="reports" />
     </section>
   );
 }

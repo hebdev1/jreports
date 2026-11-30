@@ -1,6 +1,6 @@
 import { Archive, AudioLines, Clapperboard, FileText, Film, Handshake, Newspaper, Video } from 'lucide-react';
 import { lazy, Suspense, useEffect } from 'react';
-import { Controller, useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form';
+import { Controller, useFieldArray, useWatch, type Control, type FieldValues, type Path, type UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 import { FormSection, SelectField, TextAreaField, TextField } from '@/admin/components/form';
 import { ListField } from '@/admin/components/list-field';
@@ -29,6 +29,62 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const CLOCK = /^(\d{1,2}:)?\d{1,3}:\d{2}$/;
 
+// Who may open an episode or report (enforced by the database's read rules).
+const ACCESS = ['public', 'supporter', 'vip'] as const;
+const EARLY = ['0', '24', '48', '72'] as const;
+const ACCESS_OPTIONS = [
+  { value: 'public', label: 'Everyone' },
+  { value: 'supporter', label: 'Supporters and VIP members' },
+  { value: 'vip', label: 'VIP members only' },
+];
+const EARLY_OPTIONS = [
+  { value: '0', label: 'No early access' },
+  { value: '24', label: 'VIP members 24 hours early' },
+  { value: '48', label: 'VIP members 48 hours early' },
+  { value: '72', label: 'VIP members 72 hours early' },
+];
+const accessFields = { access: z.enum(ACCESS), early: z.enum(EARLY) };
+type AccessForm = { access: (typeof ACCESS)[number]; early: (typeof EARLY)[number] };
+interface AccessRow {
+  access: (typeof ACCESS)[number];
+  early_access_hours: number;
+  public_at: string | null;
+}
+const accessFromRow = (r: Partial<AccessRow>): AccessForm => ({ access: r.access ?? 'public', early: String(r.early_access_hours ?? 0) as AccessForm['early'] });
+// Early access only applies to items everyone gets later.
+const accessToRow = (f: AccessForm) => ({ access: f.access, early_access_hours: f.access === 'public' ? Number(f.early) : 0 });
+
+function AccessSection<T extends AccessForm & FieldValues>({ control, disabled, noun, publicAt }: Readonly<{ control: Control<T>; disabled: boolean; noun: 'episode' | 'report'; publicAt?: string | null }>) {
+  const access = useWatch({ control, name: 'access' as Path<T> }) as AccessForm['access'];
+  return (
+    <FormSection title="Who can open it" description={`Members see it on the site once signed in. Everyone else sees its title and picture with a way to join, never the ${noun} itself.`}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField control={control} name={'access' as Path<T>} label="Open to" required options={ACCESS_OPTIONS} disabled={disabled} />
+        {access === 'public' && (
+          <SelectField
+            control={control}
+            name={'early' as Path<T>}
+            label="Early access"
+            options={EARLY_OPTIONS}
+            disabled={disabled}
+            description={publicAt ? `Opened to everyone ${new Date(publicAt) > new Date() ? 'on' : 'since'} ${new Date(publicAt).toLocaleString()}.` : 'Counted from when it is first published.'}
+          />
+        )}
+      </div>
+      {noun === 'episode' && (
+        <p className="text-[12px] text-muted-foreground">For members-only or early-access episodes, use a members-only video and keep the YouTube video unlisted until it opens to everyone: the site hides the YouTube link, but YouTube itself doesn’t.</p>
+      )}
+    </FormSection>
+  );
+}
+
+function AccessCell({ r }: Readonly<{ r: Partial<AccessRow> }>) {
+  if (r.access === 'vip') return <span className="text-xs font-semibold text-primary">VIP only</span>;
+  if (r.access === 'supporter') return <span className="text-xs font-semibold text-info">Supporters</span>;
+  if (r.early_access_hours) return <span className="text-xs text-muted-foreground">{r.public_at && new Date(r.public_at) > new Date() ? 'VIP early access' : `VIP ${r.early_access_hours} h early`}</span>;
+  return <span className="text-xs text-muted-foreground">Everyone</span>;
+}
+
 // ================================================================ episodes
 
 const episodeSchema = z
@@ -49,6 +105,7 @@ const episodeSchema = z
     image_id: z.string().nullable(),
     seo_title: z.string().trim().max(70, 'Search engines show about 70 characters.'),
     seo_description: z.string().trim().max(200, 'Keep it under 200 characters.'),
+    ...accessFields,
   })
   .superRefine((v, ctx) => {
     const total = parseClock(v.duration);
@@ -59,7 +116,7 @@ const episodeSchema = z
   });
 type EpisodeForm = z.infer<typeof episodeSchema>;
 
-interface EpisodeRow extends ContentRow {
+interface EpisodeRow extends ContentRow, Partial<AccessRow> {
   id: string;
   number: number;
   title: string;
@@ -84,6 +141,10 @@ function EpisodeFields({ form, disabled, isNew }: Readonly<{ form: UseFormReturn
   const number = useWatch({ control, name: 'number' });
   const youtube = useWatch({ control, name: 'youtube' });
   const videoId = useWatch({ control, name: 'video_id' });
+  const access = useWatch({ control, name: 'access' });
+  const early = useWatch({ control, name: 'early' });
+  // Gated or early-access episodes need a members-only video (the database checks this too).
+  const membersVideo = access !== 'public' || early !== '0';
   const video = useMediaByIds([videoId]).data?.[videoId ?? ''];
   const parsedYt = youtube ? youtubeId(youtube) : null;
 
@@ -122,6 +183,8 @@ function EpisodeFields({ form, disabled, isNew }: Readonly<{ form: UseFormReturn
         />
       </FormSection>
 
+      <AccessSection control={control} disabled={disabled} noun="episode" />
+
       <FormSection title="Watch and listen" description="Play buttons only appear on the site when the episode has a video or an audio file.">
         <Controller
           control={control}
@@ -133,6 +196,7 @@ function EpisodeFields({ form, disabled, isNew }: Readonly<{ form: UseFormReturn
               value={field.value}
               onChange={field.onChange}
               disabled={disabled}
+              membersOnly={membersVideo}
               description="Plays on the episode page itself. Upload an MP4 (H.264) for every browser. When the episode also has a YouTube link, visitors can still open it on YouTube."
             />
           )}
@@ -215,7 +279,7 @@ export const episodesDef: CollectionDef<EpisodeForm, EpisodeRow> = {
   basePath: '/admin/episodes',
   description: 'Interviews shown on Home, Episodes and each episode page. Only published episodes are visible to visitors.',
   icon: Clapperboard,
-  listSelect: 'id, number, title, guest, topic, language, published_on, youtube_id, audio_url, video_id, status, version, updated_at, published_at',
+  listSelect: 'id, number, title, guest, topic, language, published_on, youtube_id, audio_url, video_id, access, early_access_hours, public_at, status, version, updated_at, published_at',
   idOf: (r) => r.id,
   titleOf: (r) => r.title,
   searchColumns: ['title', 'guest', 'id'],
@@ -244,6 +308,7 @@ export const episodesDef: CollectionDef<EpisodeForm, EpisodeRow> = {
       ),
     },
     { header: 'Topic', className: 'hidden lg:table-cell', cell: (r) => r.topic },
+    { header: 'Open to', className: 'hidden xl:table-cell', cell: (r) => <AccessCell r={r} /> },
     { header: 'Language', className: 'hidden lg:table-cell', cell: (r) => LANG_LABEL[r.language] },
     { header: 'Released', className: 'hidden sm:table-cell whitespace-nowrap', cell: (r) => formatDay(r.published_on) },
     {
@@ -264,19 +329,19 @@ export const episodesDef: CollectionDef<EpisodeForm, EpisodeRow> = {
   schema: episodeSchema,
   empty: () => ({
     id: '', number: null as unknown as number, title: '', dek: '', guest: '', topic: 'Haiti', language: 'EN', duration: '', published_on: todayIso(),
-    youtube: '', audio_url: '', video_id: null, chapters: [], image_id: null, seo_title: '', seo_description: '',
+    youtube: '', audio_url: '', video_id: null, chapters: [], image_id: null, seo_title: '', seo_description: '', access: 'public', early: '0',
   }),
   fromRow: (r) => ({
     id: r.id, number: r.number, title: r.title, dek: r.dek ?? '', guest: r.guest ?? '', topic: r.topic, language: r.language,
     duration: toClock(r.duration_seconds), published_on: r.published_on, youtube: r.youtube_id ?? '', audio_url: r.audio_url ?? '', video_id: r.video_id ?? null,
     chapters: (r.chapters ?? []).map((c) => ({ time: toClock(c.at), label: c.label })), image_id: r.image_id ?? null,
-    seo_title: r.seo_title ?? '', seo_description: r.seo_description ?? '',
+    seo_title: r.seo_title ?? '', seo_description: r.seo_description ?? '', ...accessFromRow(r),
   }),
   toRow: (f) => ({
     number: f.number, title: f.title.trim(), dek: f.dek.trim(), guest: f.guest.trim(), topic: f.topic, language: f.language,
     duration_seconds: parseClock(f.duration), published_on: f.published_on, youtube_id: f.youtube ? youtubeId(f.youtube) : null,
     audio_url: f.audio_url.trim() || null, video_id: f.video_id, chapters: f.chapters.map((c) => ({ at: parseClock(c.time), label: c.label.trim() })).sort((a, b) => a.at - b.at),
-    image_id: f.image_id, seo_title: f.seo_title.trim(), seo_description: f.seo_description.trim(),
+    image_id: f.image_id, seo_title: f.seo_title.trim(), seo_description: f.seo_description.trim(), ...accessToRow(f),
   }),
   makeId: (f) => f.id.trim(),
   Fields: EpisodeFields,
@@ -302,13 +367,14 @@ const reportSchema = z
     image_id: z.string().nullable(),
     seo_title: z.string().trim().max(70, 'Search engines show about 70 characters.'),
     seo_description: z.string().trim().max(200, 'Keep it under 200 characters.'),
+    ...accessFields,
   })
   .superRefine((v, ctx) => {
     if (v.body && JSON.stringify(v.body).length > MAX_BODY_CHARS) ctx.addIssue({ code: 'custom', path: ['body'], message: 'The article is too long to save. Split it into two reports.' });
   });
 type ReportForm = z.infer<typeof reportSchema>;
 
-interface ReportRow extends ContentRow {
+interface ReportRow extends ContentRow, Partial<AccessRow> {
   id: string;
   title: string;
   dek: string;
@@ -366,6 +432,8 @@ function ReportFields({ form, disabled, isNew }: Readonly<{ form: UseFormReturn<
         />
       </FormSection>
 
+      <AccessSection control={control} disabled={disabled} noun="report" />
+
       <FormSection title="Article" description="The full text, shown on the report’s own page. Use headings to break up long pieces.">
         <Controller
           control={control}
@@ -419,7 +487,7 @@ export const reportsDef: CollectionDef<ReportForm, ReportRow> = {
   basePath: '/admin/reports',
   description: 'Articles shown on the Reports page, each on its own page, and the four newest on Home.',
   icon: Newspaper,
-  listSelect: 'id, title, topic, author, read_minutes, published_on, url, article:body->>type, status, version, updated_at, published_at',
+  listSelect: 'id, title, topic, author, read_minutes, published_on, url, article:body->>type, access, early_access_hours, public_at, status, version, updated_at, published_at',
   idOf: (r) => r.id,
   titleOf: (r) => r.title,
   searchColumns: ['title', 'dek'],
@@ -432,6 +500,7 @@ export const reportsDef: CollectionDef<ReportForm, ReportRow> = {
   columns: [
     { header: 'Report', className: 'w-[50%]', cell: (r) => r.title },
     { header: 'Topic', className: 'hidden md:table-cell', cell: (r) => r.topic },
+    { header: 'Open to', className: 'hidden xl:table-cell', cell: (r) => <AccessCell r={r} /> },
     { header: 'Published', className: 'hidden sm:table-cell whitespace-nowrap', cell: (r) => formatDay(r.published_on) },
     {
       header: 'Content',
@@ -449,14 +518,15 @@ export const reportsDef: CollectionDef<ReportForm, ReportRow> = {
     },
   ],
   schema: reportSchema,
-  empty: () => ({ id: '', title: '', dek: '', topic: 'Haiti', author: '', read_minutes: 5, published_on: todayIso(), url: '', body: null, image_id: null, seo_title: '', seo_description: '' }),
+  empty: () => ({ id: '', title: '', dek: '', topic: 'Haiti', author: '', read_minutes: 5, published_on: todayIso(), url: '', body: null, image_id: null, seo_title: '', seo_description: '', access: 'public', early: '0' }),
   fromRow: (r) => ({
     id: r.id, title: r.title, dek: r.dek ?? '', topic: r.topic, author: r.author ?? '', read_minutes: r.read_minutes, published_on: r.published_on, url: r.url ?? '',
-    body: isRichDoc(r.body) ? r.body : null, image_id: r.image_id ?? null, seo_title: r.seo_title ?? '', seo_description: r.seo_description ?? '',
+    body: isRichDoc(r.body) ? r.body : null, image_id: r.image_id ?? null, seo_title: r.seo_title ?? '', seo_description: r.seo_description ?? '', ...accessFromRow(r),
   }),
   toRow: (f) => ({
     title: f.title.trim(), dek: f.dek.trim(), topic: f.topic, author: f.author.trim(), read_minutes: hasText(f.body) ? readMinutes(f.body) : f.read_minutes,
     published_on: f.published_on, url: f.url.trim() || null, body: hasText(f.body) ? f.body : null, image_id: f.image_id, seo_title: f.seo_title.trim(), seo_description: f.seo_description.trim(),
+    ...accessToRow(f),
   }),
   makeId: (f) => f.id.trim(),
   Fields: ReportFields,

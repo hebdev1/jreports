@@ -36,6 +36,8 @@ vi.mock('../lib/api', async (importOriginal) => {
     fetchSponsors: vi.fn(async () => []),
     fetchSiteConfig: vi.fn(),
     submitPledge: vi.fn(async () => 'JR-S-1001'),
+    fetchTeasers: vi.fn(async () => []),
+    fetchMemberTier: vi.fn(async () => 0),
   };
 });
 

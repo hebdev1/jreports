@@ -1,4 +1,5 @@
-import { fetchArchive, fetchEpisodes, fetchReports, fetchSiteConfig, fetchSponsors } from './api';
+import { fetchArchive, fetchEpisodes, fetchMemberTier, fetchReports, fetchSiteConfig, fetchSponsors, fetchTeasers } from './api';
+import { useMember } from './member/session';
 import { useResource } from './resource';
 import { DEFAULT_CONFIG, type ImageSlot, type SiteConfig } from './siteConfig';
 import type { PublicMedia } from './types';
@@ -8,6 +9,16 @@ export const useReports = () => useResource('reports', fetchReports);
 export const useArchive = () => useResource('archive', fetchArchive);
 export const useSponsors = () => useResource('sponsors', fetchSponsors);
 export const useSiteConfig = () => useResource('config', fetchSiteConfig);
+/** Members-only and early-access items the visitor can't open yet. */
+export const useTeasers = () => useResource('teasers', fetchTeasers);
+
+/** The visitor's plan level: 0 free or signed out, 1 Supporter, 2 VIP. */
+export function useMemberTier(): 0 | 1 | 2 {
+  const member = useMember();
+  const signedIn = member.status === 'signed_in';
+  const r = useResource(signedIn ? 'tier' : 'tier:visitor', () => fetchMemberTier(signedIn));
+  return r.status === 'ready' ? r.data : 0;
+}
 
 export interface ConfigView {
   /** Saved settings once loaded; the launch values while loading or if loading failed. */

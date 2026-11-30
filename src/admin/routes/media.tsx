@@ -13,7 +13,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/admin/components/ui/tabs';
 import { Textarea } from '@/admin/components/ui/textarea';
 import { useAuth } from '@/admin/lib/auth';
 import { toClock } from '@/admin/collections/helpers';
-import { ACCEPTED_IMAGE_TYPES, ACCEPTED_VIDEO_TYPES, deleteMedia, kindOfFile, MEDIA_SELECT, mediaUsage, replaceMedia, uploadMedia, useList, validateMediaFile, type MediaAsset } from '@/admin/lib/data';
+import { ACCEPTED_IMAGE_TYPES, ACCEPTED_VIDEO_TYPES, deleteMedia, kindOfFile, MEDIA_SELECT, mediaUsage, playableUrl, replaceMedia, uploadMedia, useList, validateMediaFile, type MediaAsset } from '@/admin/lib/data';
 import { must, toAdminError } from '@/admin/lib/errors';
 import { formatBytes, formatDateTime } from '@/admin/lib/format';
 import { sb } from '@/admin/lib/supabase';
@@ -36,6 +36,14 @@ const USAGE_LINK: Record<string, (id: string) => string> = {
   sponsors: (id) => `/admin/sponsors/${encodeURIComponent(id)}`,
   site_config: () => '/admin/site/brand#page-images',
 };
+
+/** A video the team can play: members-only files get a one-hour signed link. */
+function PlayableVideo({ asset }: Readonly<{ asset: MediaAsset }>) {
+  const src = useQuery({ queryKey: ['playable', asset.id, asset.url], queryFn: () => playableUrl(asset), staleTime: 50 * 60 * 1000 });
+  if (src.isError) return <p className="p-4 text-sm text-destructive">This video couldn’t be opened.</p>;
+  if (!src.data) return <div className="h-48 w-full animate-pulse bg-black/80" />;
+  return <video key={src.data} src={src.data} controls preload="metadata" playsInline className="max-h-80 w-full bg-black" aria-label={asset.alt || asset.file_name} />;
+}
 
 export function MediaPage() {
   usePageTitle('Media library');
@@ -331,12 +339,12 @@ function MediaDetail({ asset, onClose, onChanged }: Readonly<{ asset: MediaAsset
           <>
             <SheetHeader>
               <SheetTitle className="truncate pr-6">{asset.file_name || asset.path}</SheetTitle>
-              <SheetDescription>{asset.source === 'bundled' ? 'Site image (shipped with the design)' : `Uploaded ${noun}`}</SheetDescription>
+              <SheetDescription>{asset.source === 'bundled' ? 'Site image (shipped with the design)' : asset.visibility === 'members' ? 'Members-only video, stored privately' : `Uploaded ${noun}`}</SheetDescription>
             </SheetHeader>
             <div className="grid gap-5 px-4 pb-8">
               <div className="overflow-hidden rounded-xl border bg-muted">
                 {asset.kind === 'video' ? (
-                  <video key={asset.url} src={asset.url} controls preload="metadata" playsInline className="max-h-80 w-full bg-black" aria-label={asset.alt || asset.file_name} />
+                  <PlayableVideo asset={asset} />
                 ) : (
                   <MediaThumb asset={asset} className="max-h-80 w-full object-contain" />
                 )}

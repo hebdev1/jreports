@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router';
 import { EpisodeRow, H1 } from '../components/blocks';
+import { MembersOnlyStrip } from '../components/MembersDoor';
 import { EYEBROW, LoadError, Skeleton } from '../components/ui';
 import { useEpisodes } from '../lib/content';
 import { sx } from '../lib/sx';
@@ -85,6 +86,7 @@ export default function Episodes() {
           <EpisodeRow key={ep.id} ep={ep} />
         ))}
       </div>
+      <MembersOnlyStrip entity="episodes" />
     </section>
   );
 }

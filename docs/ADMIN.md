@@ -110,6 +110,21 @@ Rules the database enforces whatever the UI does:
 
 **Sponsors** have two placements: *Sponsor card* (the full-width banner) and *Thank-you block*. The card needs an image, and the thank-you block needs thank-you text. FowenNurses is already set up this way.
 
+### Members-only and early-access content
+
+Every episode and report has **Who can open it**:
+
+- **Open to:** *Everyone*, *Supporters and VIP members*, or *VIP members only*.
+- **Early access** (for items open to everyone): VIP members see it 24, 48 or 72 hours before everyone else. The clock starts when the item is **first published**; the list shows “VIP early access” until it opens to all.
+
+The database enforces this, not the page: a visitor or member outside the plan gets nothing back for that item, not even its text or video address. Instead, the site shows its title and picture with a lock (“Episodes for members” on the Episodes page, “Reports for members” on Reports) and a door page explaining how to join.
+
+**Videos for members.** A members-only or early-access episode must use a **members-only video**. In the episode, *Video file → Choose video* then only lists and uploads members-only videos: they go to a private storage bucket and play through links that last one hour, given only to people the episode is open to. The database refuses a public video on a gated episode. A members-only video stays private (it can be replaced, but not made public).
+
+**YouTube.** The site hides a gated episode’s YouTube link, but YouTube itself doesn’t: keep that video **unlisted** (or scheduled) until the episode opens to everyone.
+
+**No sponsor messages.** Signed-in Supporters and VIP members don’t see the home page’s sponsor card. The thank-you block stays.
+
 ### Episode videos
 
 In an episode, **Watch and listen → Video file → Choose video** picks a video from the library or uploads a new one.

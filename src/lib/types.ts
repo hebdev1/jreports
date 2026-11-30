@@ -30,8 +30,31 @@ export interface Episode {
   image?: PublicMedia | null;
   /** An uploaded video file, played on the episode page. */
   video?: PublicMedia | null;
+  /** Set when there is an uploaded video; a members-only one is fetched through a short-lived link. */
+  videoId?: string | null;
   seoTitle?: string;
   seoDescription?: string;
+  access?: Access;
+  /** When an early-access episode opens to everyone (null: no early access). */
+  publicAt?: string | null;
+}
+
+/** Who may open an episode or report. */
+export type Access = 'public' | 'supporter' | 'vip';
+
+/** What visitors may see of an item they can't open yet (content_teasers()). */
+export interface Teaser {
+  entity: 'episodes' | 'reports';
+  id: string;
+  title: string;
+  summary: string;
+  topic: Topic;
+  language: LangCode | null;
+  publishedOn: string;
+  number: number | null;
+  image: { url: string; alt: string } | null;
+  access: Access;
+  publicAt: string | null;
 }
 
 export interface Report {
@@ -46,6 +69,8 @@ export interface Report {
   hasArticle?: boolean;
   author?: string;
   image?: PublicMedia | null;
+  access?: Access;
+  publicAt?: string | null;
 }
 
 /** A report with its article text, for /reports/:id. */

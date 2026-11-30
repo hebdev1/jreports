@@ -1,7 +1,7 @@
 import { mergeConfig, type SiteConfig } from './siteConfig';
 import { supabase } from './supabase';
 import { isRichDoc } from './richtext';
-import type { ArchiveItem, Chapter, Episode, LangCode, PublicMedia, Report, ReportArticle, Sponsor, Topic } from './types';
+import type { Access, ArchiveItem, Chapter, Episode, LangCode, PublicMedia, Report, ReportArticle, Sponsor, Teaser, Topic } from './types';
 import type { BookingInput, GuestInput, NewsletterInput, PledgeInput, ReleaseInput } from './validation';
 
 const TIMEOUT_MS = 15_000;
@@ -100,9 +100,13 @@ export interface EpisodeRow {
   id: string; number: number; title: string; dek: string; guest: string; topic: Topic; language: LangCode;
   duration_seconds: number; published_on: string; youtube_id: string | null; audio_url: string | null; chapters: Chapter[] | null;
   image?: PublicMedia | null; video?: PublicMedia | null; seo_title?: string; seo_description?: string;
+  video_id?: string | null; access?: Access; public_at?: string | null;
 }
 
-export const EPISODE_COLUMNS = `id, number, title, dek, guest, topic, language, duration_seconds, published_on, youtube_id, audio_url, chapters, seo_title, seo_description, image:media_assets!episodes_image_id_fkey(${MEDIA_COLUMNS}), video:media_assets!episodes_video_id_fkey(${MEDIA_COLUMNS})`;
+// A members-only video's media row is hidden outside the team, so `video` is
+// null for it while `video_id` is set: the episode page then asks the
+// member-video-url function for a short-lived link.
+export const EPISODE_COLUMNS = `id, number, title, dek, guest, topic, language, duration_seconds, published_on, youtube_id, audio_url, chapters, seo_title, seo_description, video_id, access, public_at, image:media_assets!episodes_image_id_fkey(${MEDIA_COLUMNS}), video:media_assets!episodes_video_id_fkey(${MEDIA_COLUMNS})`;
 
 export function mapEpisode(r: EpisodeRow): Episode {
   return {
@@ -110,6 +114,7 @@ export function mapEpisode(r: EpisodeRow): Episode {
     durationSeconds: r.duration_seconds, publishedOn: r.published_on, youtubeId: r.youtube_id, audioUrl: r.audio_url,
     chapters: Array.isArray(r.chapters) ? r.chapters.filter((c) => typeof c?.at === 'number' && typeof c?.label === 'string') : [],
     image: r.image ?? null, video: r.video ?? null, seoTitle: r.seo_title ?? '', seoDescription: r.seo_description ?? '',
+    videoId: r.video_id ?? null, access: r.access ?? 'public', publicAt: r.public_at ?? null,
   };
 }
 
@@ -129,16 +134,44 @@ export async function fetchEpisodes(): Promise<Episode[]> {
 export interface ReportRow {
   id: string; topic: Topic; title: string; dek: string; read_minutes: number; published_on: string; url: string | null;
   author?: string; article?: string | null; image?: PublicMedia | null; body?: unknown; seo_title?: string; seo_description?: string;
+  access?: Access; public_at?: string | null;
 }
 
 // The list only asks whether a report has article text (body->>type), not for the text itself.
-export const REPORT_COLUMNS = `id, topic, title, dek, read_minutes, published_on, url, author, article:body->>type, image:media_assets!reports_image_id_fkey(${MEDIA_COLUMNS})`;
+export const REPORT_COLUMNS = `id, topic, title, dek, read_minutes, published_on, url, author, access, public_at, article:body->>type, image:media_assets!reports_image_id_fkey(${MEDIA_COLUMNS})`;
 
 export function mapReport(r: ReportRow): Report {
   return {
     id: r.id, topic: r.topic, title: r.title, dek: r.dek, readMinutes: r.read_minutes, publishedOn: r.published_on, url: r.url,
     hasArticle: r.article === 'doc' || isRichDoc(r.body), author: r.author ?? '', image: r.image ?? null,
+    access: r.access ?? 'public', publicAt: r.public_at ?? null,
   };
+}
+
+interface TeaserRow {
+  entity: Teaser['entity']; id: string; title: string; summary: string; topic: Topic; language: LangCode | null; published_on: string;
+  number: number | null; image_url: string | null; image_alt: string | null; access: Access; public_at: string | null;
+}
+
+/** Published items the visitor can't open yet: title, picture and who they're for. */
+export async function fetchTeasers(): Promise<Teaser[]> {
+  const rows = await select(() => client().rpc('content_teasers').abortSignal(signal()));
+  return (rows as unknown as TeaserRow[]).map((r) => ({
+    entity: r.entity, id: r.id, title: r.title, summary: r.summary, topic: r.topic, language: r.language, publishedOn: r.published_on, number: r.number,
+    image: r.image_url ? { url: r.image_url, alt: r.image_alt ?? '' } : null, access: r.access, publicAt: r.public_at,
+  }));
+}
+
+/** The signed-in member's level (0 free, 1 Supporter, 2 VIP); 0 for visitors. */
+export async function fetchMemberTier(signedIn: boolean): Promise<0 | 1 | 2> {
+  if (!signedIn || !supabase) return 0;
+  try {
+    const { data, error } = await supabase.rpc('member_tier').abortSignal(signal());
+    if (error) return 0;
+    return data === 2 ? 2 : data === 1 ? 1 : 0;
+  } catch {
+    return 0;
+  }
 }
 
 export function mapReportArticle(r: ReportRow): ReportArticle {

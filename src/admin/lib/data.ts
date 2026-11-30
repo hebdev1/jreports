@@ -128,19 +128,37 @@ export interface MediaAsset {
   width: number | null;
   height: number | null;
   duration_seconds: number | null;
+  /** 'members': a video in the private member-videos bucket, played only through short-lived links. */
+  visibility: 'public' | 'members';
   version: number;
   created_at: string;
   updated_at: string;
 }
 
-export const MEDIA_SELECT = 'id, kind, source, path, url, file_name, alt, mime_type, size_bytes, width, height, duration_seconds, version, created_at, updated_at';
+export const MEDIA_SELECT = 'id, kind, source, path, url, file_name, alt, mime_type, size_bytes, width, height, duration_seconds, visibility, version, created_at, updated_at';
 export const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 // Must match the "videos" bucket (supabase/migrations/*_episode_video_report_articles.sql).
 export const ACCEPTED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 export const MAX_VIDEO_BYTES = 5 * 1024 * 1024 * 1024;
 
-export const bucketOf = (kind: MediaKind) => (kind === 'video' ? 'videos' : 'media');
+export type Bucket = 'media' | 'videos' | 'member-videos';
+/** Where a file lives: images in "media", videos in "videos", members-only videos in the private "member-videos". */
+export const bucketOf = (kind: MediaKind, visibility: MediaAsset['visibility'] = 'public'): Bucket => (kind === 'video' ? (visibility === 'members' ? 'member-videos' : 'videos') : 'media');
+
+/** The file's address: public for the public buckets; the private one needs a signed link to open. */
+export function objectUrl(path: string, bucket: Bucket): string {
+  if (bucket !== 'member-videos') return publicMediaUrl(path, bucket);
+  return `${SUPABASE_URL}/storage/v1/object/member-videos/${path.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+/** A one-hour link the team can play (members-only videos), or the public address. */
+export async function playableUrl(asset: Pick<MediaAsset, 'url' | 'path' | 'visibility'>): Promise<string> {
+  if (asset.visibility !== 'members') return asset.url;
+  const { data, error } = await sb.storage.from('member-videos').createSignedUrl(asset.path, 3600);
+  if (error || !data?.signedUrl) throw toAdminError(error ?? { message: 'sign_failed' });
+  return data.signedUrl;
+}
 export const kindOfFile = (file: File): MediaKind | null =>
   ACCEPTED_IMAGE_TYPES.includes(file.type) ? 'image' : ACCEPTED_VIDEO_TYPES.includes(file.type) ? 'video' : null;
 
@@ -249,7 +267,7 @@ function putObject(path: string, file: File, onProgress: (pct: number) => void):
  * so multi-gigabyte files survive a dropped connection. The session token
  * is read before every chunk, so long uploads outlive token refreshes.
  */
-async function putVideoObject(path: string, file: File, onProgress: (pct: number) => void, signal?: AbortSignal): Promise<void> {
+async function putVideoObject(path: string, file: File, onProgress: (pct: number) => void, signal?: AbortSignal, bucket: Bucket = 'videos'): Promise<void> {
   const { Upload } = await import('tus-js-client');
   const { data } = await sb.auth.getSession();
   if (!data.session) throw new AdminError('auth', 'Your session has ended. Sign in again to continue.');
@@ -261,7 +279,7 @@ async function putVideoObject(path: string, file: File, onProgress: (pct: number
       uploadDataDuringCreation: true,
       removeFingerprintOnSuccess: true,
       headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string, 'x-upsert': 'false' },
-      metadata: { bucketName: 'videos', objectName: path, contentType: file.type, cacheControl: '31536000' },
+      metadata: { bucketName: bucket, objectName: path, contentType: file.type, cacheControl: '31536000' },
       onBeforeRequest: async (req) => {
         const { data: s } = await sb.auth.getSession();
         if (s.session) req.setHeader('Authorization', `Bearer ${s.session.access_token}`);
@@ -304,21 +322,26 @@ async function fileInfo(file: File, kind: MediaKind): Promise<{ width: number; h
   return v ? { width: v.width, height: v.height, duration: Math.round(v.duration) } : null;
 }
 
-/** Uploads an image or a video and adds it to the media library. */
-export async function uploadMedia(file: File, alt: string, onProgress: (pct: number) => void, signal?: AbortSignal): Promise<MediaAsset> {
+/**
+ * Uploads an image or a video and adds it to the media library. A
+ * members-only video goes to the private bucket and stays there: its
+ * visibility can't change afterwards (the database refuses).
+ */
+export async function uploadMedia(file: File, alt: string, onProgress: (pct: number) => void, signal?: AbortSignal, opts: { membersOnly?: boolean } = {}): Promise<MediaAsset> {
   const problem = validateMediaFile(file);
   if (problem) throw new AdminError('validation', problem);
   const kind = kindOfFile(file)!;
-  const bucket = bucketOf(kind);
+  const visibility: MediaAsset['visibility'] = kind === 'video' && opts.membersOnly ? 'members' : 'public';
+  const bucket = bucketOf(kind, visibility);
   const path = storagePath(file);
   const info = await fileInfo(file, kind);
-  if (kind === 'video') await putVideoObject(path, file, onProgress, signal);
+  if (kind === 'video') await putVideoObject(path, file, onProgress, signal, bucket);
   else await putObject(path, file, onProgress);
   const { data, error } = await sb
     .from('media_assets')
     .insert({
-      kind, source: 'storage', path, url: publicMediaUrl(path, bucket), file_name: file.name.slice(0, 200), alt: alt.trim(), mime_type: file.type, size_bytes: file.size,
-      width: info?.width || null, height: info?.height || null, duration_seconds: info?.duration ?? null,
+      kind, source: 'storage', path, url: objectUrl(path, bucket), file_name: file.name.slice(0, 200), alt: alt.trim(), mime_type: file.type, size_bytes: file.size,
+      width: info?.width || null, height: info?.height || null, duration_seconds: info?.duration ?? null, visibility,
     })
     .select(MEDIA_SELECT)
     .single();
@@ -335,15 +358,16 @@ export async function replaceMedia(asset: MediaAsset, file: File, onProgress: (p
   if (problem) throw new AdminError('validation', problem);
   const kind = kindOfFile(file)!;
   if (kind !== asset.kind) throw new AdminError('validation', asset.kind === 'video' ? 'Replace a video with another video.' : 'Replace an image with another image.');
-  const bucket = bucketOf(kind);
+  // The new file goes where the old one was: a members-only video stays private.
+  const bucket = bucketOf(kind, asset.visibility);
   const path = storagePath(file);
   const info = await fileInfo(file, kind);
-  if (kind === 'video') await putVideoObject(path, file, onProgress, signal);
+  if (kind === 'video') await putVideoObject(path, file, onProgress, signal, bucket);
   else await putObject(path, file, onProgress);
   const { data, error } = await sb
     .from('media_assets')
     .update({
-      source: 'storage', path, url: publicMediaUrl(path, bucket), file_name: file.name.slice(0, 200), mime_type: file.type, size_bytes: file.size,
+      source: 'storage', path, url: objectUrl(path, bucket), file_name: file.name.slice(0, 200), mime_type: file.type, size_bytes: file.size,
       width: info?.width || null, height: info?.height || null, duration_seconds: info?.duration ?? null,
     })
     .eq('id', asset.id)
@@ -370,7 +394,7 @@ export async function mediaUsage(id: string): Promise<MediaUsage[]> {
 
 export async function deleteMedia(asset: MediaAsset): Promise<void> {
   must(await sb.from('media_assets').delete().eq('id', asset.id).select('id'));
-  if (asset.source === 'storage') await sb.storage.from(bucketOf(asset.kind)).remove([asset.path]);
+  if (asset.source === 'storage') await sb.storage.from(bucketOf(asset.kind, asset.visibility)).remove([asset.path]);
 }
 
 // -------------------------------------------------------------------- csv

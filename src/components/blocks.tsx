@@ -4,6 +4,7 @@ import { clock, shortDate } from '../lib/format';
 import { sx } from '../lib/sx';
 import { LANG_NAMES, TOPIC_COVERS } from '../lib/theme';
 import type { ArchiveItem, Episode } from '../lib/types';
+import { AccessBadge } from './MembersDoor';
 import { canPlay, usePlayer } from './player';
 import { EYEBROW } from './ui';
 
@@ -101,6 +102,7 @@ export function EpisodeRow({ ep }: Readonly<{ ep: Episode }>) {
           <span>{clock(ep.durationSeconds)}</span>
           <span aria-hidden="true">·</span>
           <span style={sx('font-weight:600;color:#00209F')}>{LANG_NAMES[ep.language]}</span>
+          <AccessBadge access={ep.access} publicAt={ep.publicAt} />
         </div>
         <h3 style={sx("margin:0;font-family:'Playfair Display',serif;font-size:26px;font-weight:600;line-height:1.2;text-wrap:pretty")}>
           <Link to={`/episodes/${ep.id}`} className="h-red-text" style={{ color: 'inherit' }}>

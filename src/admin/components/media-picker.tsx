@@ -45,9 +45,11 @@ interface PickerProps {
   /** Only files hosted on Supabase Storage (absolute https URLs). */
   storageOnly?: boolean;
   kind?: MediaKind;
+  /** Videos for gated episodes: list and upload only members-only (private) videos. */
+  membersOnly?: boolean;
 }
 
-export function MediaPickerDialog({ open, onOpenChange, onSelect, storageOnly, kind = 'image' }: Readonly<PickerProps>) {
+export function MediaPickerDialog({ open, onOpenChange, onSelect, storageOnly, kind = 'image', membersOnly = false }: Readonly<PickerProps>) {
   const { can } = useAuth();
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
@@ -64,7 +66,7 @@ export function MediaPickerDialog({ open, onOpenChange, onSelect, storageOnly, k
     pageSize: 24,
     search,
     searchColumns: ['file_name', 'alt'],
-    filters: { kind, ...(storageOnly ? { source: 'storage' } : {}) },
+    filters: { kind, ...(storageOnly ? { source: 'storage' } : {}), ...(membersOnly ? { visibility: 'members' } : {}) },
     sort: { column: 'created_at', ascending: false },
   });
 
@@ -83,7 +85,7 @@ export function MediaPickerDialog({ open, onOpenChange, onSelect, storageOnly, k
     setProgress(0);
     abort.current = new AbortController();
     try {
-      const asset = await uploadMedia(file, '', setProgress, abort.current.signal);
+      const asset = await uploadMedia(file, '', setProgress, abort.current.signal, { membersOnly });
       await qc.invalidateQueries({ queryKey: ['list'] });
       toast.success(`${video ? 'Video' : 'Image'} uploaded. Add a description in the media library.`);
       onSelect(asset);
@@ -106,6 +108,7 @@ export function MediaPickerDialog({ open, onOpenChange, onSelect, storageOnly, k
           <DialogDescription>
             {storageOnly ? `Only uploaded ${noun}s can be used here.` : `Pick from the media library or upload a new ${noun}.`}
             {video && ' MP4 (H.264) plays in every browser; up to 5 GB.'}
+            {membersOnly && ' Only members-only videos are listed: they are stored privately and play only for people the episode is open to.'}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap items-center gap-2">
@@ -201,7 +204,8 @@ export function MediaField({
   aspect = '16 / 9',
   allowClear = true,
   kind = 'image',
-}: Readonly<{ value: string | null; onChange: (id: string | null) => void; label: string; description?: string; disabled?: boolean; aspect?: string; allowClear?: boolean; kind?: MediaKind }>) {
+  membersOnly = false,
+}: Readonly<{ value: string | null; onChange: (id: string | null) => void; label: string; description?: string; disabled?: boolean; aspect?: string; allowClear?: boolean; kind?: MediaKind; membersOnly?: boolean }>) {
   const [open, setOpen] = useState(false);
   const media = useMediaByIds([value]);
   const asset = value ? media.data?.[value] : null;
@@ -218,6 +222,10 @@ export function MediaField({
             {asset ? asset.file_name || asset.path : value ? 'Loading…' : `No ${video ? 'video' : 'image'} selected`}
             {asset?.size_bytes && video ? <span className="text-muted-foreground"> · {formatBytes(asset.size_bytes)}</span> : null}
           </p>
+          {asset?.visibility === 'members' && <p className="text-[12px] text-muted-foreground">Members-only video (stored privately).</p>}
+          {membersOnly && asset && asset.visibility !== 'members' && (
+            <p className="text-[12px] text-destructive">This episode is for members or opens early, so it needs a members-only video. Choose or upload one.</p>
+          )}
           {asset && !asset.alt && <p className="text-[12px] text-warning">This {video ? 'video' : 'image'} has no description. Add one in the media library.</p>}
           {!disabled && (
             <div className="flex flex-wrap gap-2">
@@ -234,7 +242,7 @@ export function MediaField({
           {description && <p className="text-[12px] text-muted-foreground">{description}</p>}
         </div>
       </div>
-      <MediaPickerDialog open={open} onOpenChange={setOpen} onSelect={(a) => onChange(a.id)} kind={kind} />
+      <MediaPickerDialog open={open} onOpenChange={setOpen} onSelect={(a) => onChange(a.id)} kind={kind} membersOnly={membersOnly} />
     </div>
   );
 }
