@@ -24,15 +24,29 @@ These steps happen in the Supabase dashboard of the **James Reports** project (`
 | Setting | Value |
 |---|---|
 | Site URL | the production address, e.g. `https://jamesreports.com` |
-| Redirect URLs | `https://jamesreports.com/admin/reset-password` · `http://localhost:5174/admin/reset-password` · `http://localhost:4174/admin/reset-password` · your Vercel preview pattern, e.g. `https://*-jreports.vercel.app/admin/reset-password` |
+| Redirect URLs | `https://jamesreports.com/admin/reset-password` · `https://jamesreports.com/account/**` · the same two paths on `http://localhost:5174`, `http://localhost:4174` and your Vercel preview pattern, e.g. `https://*-jreports.vercel.app/admin/reset-password` and `https://*-jreports.vercel.app/account/**` |
 
-Invitation and password-reset emails send people to `/admin/reset-password`. If an address isn't listed, Supabase falls back to the Site URL and the link won't open the password form.
+Invitation and team password emails send people to `/admin/reset-password`. Member emails (confirm the account, reset the password, confirm a new email) send them to `/account`, `/account/reset-password` and `/account/profile`. If an address isn't listed, Supabase falls back to the Site URL and the link won't work.
 
-### 2. Turn off public sign-up (recommended)
+### 2. Public sign-up (member accounts)
 
-**Authentication → Sign In / Providers → Email → "Allow new users to sign up": off.**
+The site has free member accounts (`/account`). They stay hidden until **Site → Members → "Open member accounts"** is switched on, so keep sign-up **off** until you are ready to open them.
 
-Nobody needs to sign up: team members are invited. Even with sign-up on, a self-registered account has **no access**. The admin shows "This account isn't on the team" and the database returns nothing, because access comes only from the `admin_members` table, which visitors cannot write. Turning it off still removes needless accounts.
+When you open them, set in **Authentication**:
+
+| Setting | Value |
+|---|---|
+| Sign In / Providers → Email → Allow new users to sign up | **On** |
+| Confirm email | **On** (required: plans are matched to the account's confirmed email) |
+| Secure email change | **On** |
+| Allow anonymous sign-ins | Off |
+| Minimum password length | 10 |
+| Leaked password protection | On |
+| Rate limits | Keep the defaults or lower |
+
+A member account never reaches the admin: access to the admin comes only from the `admin_members` table, which members cannot write. "This account isn't on the team" is all a member sees at `/admin`.
+
+**Optional CAPTCHA.** In **Authentication → Attack Protection**, turn on CAPTCHA with Cloudflare Turnstile and set the same site key as `VITE_TURNSTILE_SITE_KEY` in the hosting build variables. The sign-in, sign-up and password-reset forms of both the site and the admin then show the check. Turn both on together: with CAPTCHA on in Supabase but no site key in the build, nobody can sign in.
 
 ### 3. Email delivery (SMTP)
 

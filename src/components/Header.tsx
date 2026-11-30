@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useConfig, useEpisodes } from '../lib/content';
+import { useMember } from '../lib/member/session';
 import { sx } from '../lib/sx';
 import { TOPIC_COVERS, TOPIC_DESC } from '../lib/theme';
 import { TOPICS } from '../lib/types';
@@ -39,6 +40,30 @@ export function isActive(path: string, to: string): boolean {
   return path === to;
 }
 
+/**
+ * "Sign in" / "My account": shown once accounts are open (Site → Members in
+ * the admin), or to anyone already signed in.
+ */
+export function useAccountEntry(): { to: string; label: string; text: string; initial: string | null } | null {
+  const member = useMember();
+  const { cfg } = useConfig();
+  if (member.status === 'signed_in') {
+    const initial = (member.user.displayName || member.user.email).trim().charAt(0).toUpperCase() || null;
+    return { to: '/account', label: 'Your account', text: 'Your account', initial };
+  }
+  if (!cfg.membership.enabled) return null;
+  return { to: '/account/sign-in', label: 'Sign in', text: 'Sign in', initial: null };
+}
+
+function PersonIcon() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
+    </svg>
+  );
+}
+
 function Chevron() {
   return <span aria-hidden="true" style={sx('width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)')} />;
 }
@@ -53,6 +78,7 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const account = useAccountEntry();
 
   useEffect(() => {
     setMenu(null);
@@ -190,6 +216,18 @@ export function Header() {
         </nav>
 
         <div style={sx('display:flex;align-items:center;gap:10px')}>
+          {account && (
+            <Link
+              to={account.to}
+              aria-label={account.label}
+              title={account.label}
+              aria-current={pathname.startsWith('/account') ? 'page' : undefined}
+              className="hdr-secondary h-invert press"
+              style={sx("width:44px;height:44px;border-radius:999px;border:1px solid #CDD4E6;background:#FFFFFF;color:#0B1F5C;display:grid;place-items:center;font-family:'Oswald',sans-serif;font-size:16px;font-weight:700;flex-shrink:0")}
+            >
+              {account.initial ?? <PersonIcon />}
+            </Link>
+          )}
           <Link to="/vip" className="hdr-secondary h-navy press" style={{ ...sx('display:flex;align-items:center;gap:8px;border:0;color:#FFFFFF;border-radius:999px;padding:11px 18px;font-size:14px;font-weight:600;cursor:pointer'), background: pathname === '/vip' ? '#00209F' : '#0B1F5C' }}>
             <span style={sx("font-family:'Oswald',sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;background:#D21034;border-radius:4px;padding:2px 6px")}>VIP</span>Club
           </Link>
@@ -256,6 +294,11 @@ export function Header() {
             <Link to="/support" style={sx('border:1px solid #0B1F5C;color:#0B1F5C;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:600')}>
               Donate
             </Link>
+            {account && (
+              <Link to={account.to} style={sx('display:flex;align-items:center;gap:8px;border:1px solid #CDD4E6;background:#FFFFFF;color:#0B1F5C;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:600')}>
+                <PersonIcon /> {account.text}
+              </Link>
+            )}
           </div>
         </nav>
       </div>

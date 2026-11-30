@@ -63,6 +63,8 @@ export interface SiteConfig {
   watch: { channels: WatchChannel[]; headlines: string[]; premiereTitle: string; premiereSubtitle: string };
   podcast: { uploadsPlaylistId: string; playlists: Array<{ id: string; label: string }> };
   images: Partial<Record<ImageSlot, string | null>>;
+  /** Accounts and paid plans are advertised on the site only once this is on. */
+  membership: { enabled: boolean };
 }
 export type ConfigKey = keyof SiteConfig;
 
@@ -156,6 +158,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     ],
   },
   images: {},
+  membership: { enabled: false },
 };
 
 /** Merges stored documents over the defaults, key by key. */

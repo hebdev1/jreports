@@ -7,6 +7,11 @@
 //    already has an account, no email is sent.
 // 3. Adds them to the team through admin_add_member using the caller's own
 //    token, so the audit log records which owner added them.
+//
+// With { action: 'password_link', email } it instead emails a team member a
+// link to set a password ("Send password link" in Team). It goes through here,
+// with the secret key, because Supabase's CAPTCHA protection (when turned on)
+// refuses browser requests that carry no CAPTCHA token.
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 
 const ROLES = ['owner', 'admin', 'editor', 'viewer'];
@@ -41,25 +46,38 @@ Deno.serve(async (req) => {
   const { data: me } = await asCaller.from('admin_members').select('role').eq('user_id', who.user.id).maybeSingle();
   if (me?.role !== 'owner') return reply(403, { error: 'forbidden:manage_team' });
 
-  let body: { email?: unknown; role?: unknown; display_name?: unknown };
+  let body: { action?: unknown; email?: unknown; role?: unknown; display_name?: unknown };
   try {
     body = await req.json();
   } catch {
     return reply(400, { error: 'invalid:body' });
   }
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (!EMAIL.test(email) || email.length > 254) return reply(400, { error: 'invalid:email' });
+
+  const origin = req.headers.get('Origin') ?? '';
+  const redirectTo = ORIGIN.test(origin) ? `${origin}/admin/reset-password` : undefined;
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  if (body.action === 'password_link') {
+    // Compared in code: an email may contain "_" or "%", which ilike would treat as wildcards.
+    const { data: members } = await asCaller.from('admin_members').select('email');
+    const member = (members ?? []).find((m: { email: string }) => m.email.toLowerCase() === email);
+    if (!member) return reply(404, { error: 'not_member' });
+    const { error: linkError } = await admin.auth.resetPasswordForEmail(member.email, { redirectTo });
+    if (linkError) {
+      const limited = linkError.status === 429 || /rate limit/i.test(linkError.message);
+      return reply(limited ? 429 : 502, { error: limited ? 'rate_limited' : 'send_failed' });
+    }
+    return reply(200, { sent: true });
+  }
+
   const role = typeof body.role === 'string' ? body.role : '';
   const displayName = typeof body.display_name === 'string' ? body.display_name.trim().slice(0, 120) : '';
-  if (!EMAIL.test(email) || email.length > 254) return reply(400, { error: 'invalid:email' });
   if (!ROLES.includes(role)) return reply(400, { error: 'invalid:role' });
 
   const { data: existing } = await asCaller.from('admin_members').select('user_id').eq('email', email).maybeSingle();
   if (existing) return reply(409, { error: 'already_member' });
-
-  const origin = req.headers.get('Origin') ?? '';
-  const redirectTo = ORIGIN.test(origin) ? `${origin}/admin/reset-password` : undefined;
-
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   let invited = true;
   const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo, data: { display_name: displayName } });
   if (inviteError) {

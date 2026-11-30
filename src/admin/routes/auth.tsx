@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2, MailCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -11,6 +11,8 @@ import { TextField } from '@/admin/components/form';
 import { Button } from '@/admin/components/ui/button';
 import { useAuth } from '@/admin/lib/auth';
 import { sb, supabaseConfigured } from '@/admin/lib/supabase';
+import { linkError, waitSeconds } from '@/lib/authLinks';
+import { Captcha, CAPTCHA_SITE_KEY, type CaptchaHandle } from '@/lib/captcha';
 
 function authMessage(err: { message?: string; status?: number; code?: string } | null): string {
   const m = err?.message ?? '';
@@ -27,26 +29,7 @@ function authMessage(err: { message?: string; status?: number; code?: string } |
   return m || 'Something went wrong. Please try again.';
 }
 
-/** "…you can only request this after 42 seconds." → 42 (Supabase's per-address cooldown). */
-export function waitSeconds(err: { message?: string } | null): number | null {
-  const m = /after (\d+) seconds?/i.exec(err?.message ?? '');
-  return m ? Number(m[1]) : null;
-}
-
-/**
- * An emailed link that failed comes back with the reason in the URL
- * (`#error_code=otp_expired…`, or `?error=…` for code links).
- */
-export function linkError(loc: { hash: string; search: string }): string | null {
-  const hash = new URLSearchParams(loc.hash.replace(/^#/, ''));
-  const query = new URLSearchParams(loc.search);
-  const get = (k: string) => hash.get(k) ?? query.get(k);
-  if (!get('error') && !get('error_code') && !get('error_description')) return null;
-  if (get('error_code') === 'otp_expired' || /expired/i.test(get('error_description') ?? '')) {
-    return 'This link has expired or was already used. Links work once and expire after one hour.';
-  }
-  return 'This link isn’t valid.';
-}
+export { linkError, waitSeconds };
 
 const RESEND_SECONDS = 60;
 
@@ -75,12 +58,16 @@ export function LoginPage() {
   const typedEmail = useWatch({ control: form.control, name: 'email' });
   const from = (location.state as { from?: string } | null)?.from ?? '/admin';
   const expired = new URLSearchParams(location.search).get('expired') === '1';
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captcha = useRef<CaptchaHandle>(null);
 
   if (auth.status === 'ready') return <Navigate to={from} replace />;
 
   const onSubmit = form.handleSubmit(async (v) => {
     setError(null);
-    const { error: e } = await sb.auth.signInWithPassword({ email: v.email, password: v.password });
+    if (CAPTCHA_SITE_KEY && !captchaToken) return setError('Complete the security check first.');
+    const { error: e } = await sb.auth.signInWithPassword({ email: v.email, password: v.password, options: captchaToken ? { captchaToken } : {} });
+    captcha.current?.reset();
     if (e) {
       setError(authMessage(e));
       form.setFocus('password');
@@ -97,6 +84,7 @@ export function LoginPage() {
         <form onSubmit={onSubmit} noValidate className="grid gap-4">
           <TextField control={form.control} name="email" label="Email" type="email" required inputMode="email" />
           <TextField control={form.control} name="password" label="Password" type="password" required />
+          <Captcha ref={captcha} onToken={setCaptchaToken} />
           {error && (
             <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">
               {error}
@@ -131,6 +119,8 @@ export function ForgotPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const prefill = (location.state as { email?: string } | null)?.email ?? '';
   const form = useForm<z.infer<typeof forgotSchema>>({ resolver: zodResolver(forgotSchema), defaultValues: { email: prefill } });
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captcha = useRef<CaptchaHandle>(null);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -140,8 +130,10 @@ export function ForgotPasswordPage() {
 
   const send = async (email: string) => {
     setError(null);
+    if (CAPTCHA_SITE_KEY && !captchaToken) return setError('Complete the security check first.');
     setSending(true);
-    const { error: e } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/admin/reset-password` });
+    const { error: e } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/admin/reset-password`, ...(captchaToken ? { captchaToken } : {}) });
+    captcha.current?.reset();
     setSending(false);
     if (e) {
       const wait = waitSeconds(e);
@@ -173,6 +165,7 @@ export function ForgotPasswordPage() {
                 If <strong className="font-semibold">{sentTo}</strong> belongs to a team member, a reset link is on its way. It works once and expires after one hour. Check your spam folder if it doesn’t arrive.
               </p>
             </div>
+            <Captcha ref={captcha} onToken={setCaptchaToken} />
             {error && (
               <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">
                 {error}
@@ -200,6 +193,7 @@ export function ForgotPasswordPage() {
         ) : (
           <form onSubmit={onSubmit} noValidate className="grid gap-4">
             <TextField control={form.control} name="email" label="Email" type="email" required inputMode="email" />
+            <Captcha ref={captcha} onToken={setCaptchaToken} />
             {error && (
               <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">
                 {error}

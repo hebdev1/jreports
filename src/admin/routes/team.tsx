@@ -154,8 +154,10 @@ export function TeamPage() {
   const sendReset = async (m: TeamMember) => {
     const ok = await confirm({ title: `Email ${m.email} a link to set a password?`, description: 'Use this when someone can’t sign in or their invitation expired.', confirmLabel: 'Send link' });
     if (!ok) return;
-    const { error } = await sb.auth.resetPasswordForEmail(m.email, { redirectTo: `${window.location.origin}/admin/reset-password` });
-    if (error) toast.error(/rate limit/i.test(error.message) ? 'Too many emails were sent in a short time. Wait a few minutes and try again.' : 'The email couldn’t be sent. Try again.');
+    // Sent by the invitation function: it works even when sign-in CAPTCHA protection is on.
+    const { error } = await sb.functions.invoke('admin-invite', { body: { action: 'password_link', email: m.email } });
+    const status = (error as { context?: Response } | null)?.context?.status;
+    if (error) toast.error(status === 429 ? 'Too many emails were sent in a short time. Wait a few minutes and try again.' : 'The email couldn’t be sent. Try again.');
     else toast.success(`Link sent to ${m.email}.`);
   };
 
