@@ -260,18 +260,8 @@ function EpisodeView({ ep, banner, preview = false }: Readonly<{ ep: Ep; banner?
             </ol>
           )}
         </div>
+        {/* The design's "Transcript" box promised transcripts that don't exist yet; it comes back with them. */}
         <div style={sx('display:flex;flex-direction:column;gap:24px')}>
-          <div style={sx('background:#FFFFFF;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,0.07);padding:28px;display:flex;flex-direction:column;gap:12px')}>
-            <h2 style={sx(EYEBROW + ';margin:0;color:#6B6B6B')}>Transcript</h2>
-            <p style={sx('margin:0;font-size:15px;line-height:1.6;color:#4A5578')}>Full transcripts are published with every episode in English, French, Haitian Creole and Spanish.</p>
-            <ul style={sx('display:flex;gap:8px;flex-wrap:wrap;list-style:none;margin:0;padding:0')}>
-              {['English', 'Français', 'Kreyòl', 'Español'].map((l) => (
-                <li key={l} style={sx('border:1px solid #CDD4E6;border-radius:999px;padding:6px 12px;font-size:13px')}>
-                  {l}
-                </li>
-              ))}
-            </ul>
-          </div>
           <div className="on-dark" style={sx('background:#0B1F5C;color:#F7F8FC;border-radius:12px;padding:28px;display:flex;flex-direction:column;gap:14px')}>
             <h2 style={sx("margin:0;font-family:'Playfair Display',serif;font-size:24px;font-weight:700")}>Made possible by viewers like you</h2>
             <p style={sx('margin:0;font-size:15px;line-height:1.55;color:#C3CCE6')}>

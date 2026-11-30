@@ -302,14 +302,16 @@ Every part of the public site, and where it is managed. *Fixed in code* means it
 | Watch | Channels, headlines, premiere slot: **Watch & podcast**. Videos: **YouTube** | Program-guide times are computed from the clock |
 | Podcast | Playlists and uploads: **Watch & podcast**. Videos: **YouTube** | Intro copy (design) |
 | Episodes list | **Episodes** | Topic and language filters (fixed vocabularies) |
-| Episode page | All episode fields, uploaded video, image and SEO: **Episodes**. Default image: **Page images**. Supporters line: **Fundraising** | "Transcript" box copy (design; transcripts aren't stored yet) |
+| Episode page | All episode fields, uploaded video, image, SEO and **Who can open it**: **Episodes**. Default image: **Page images**. Supporters line: **Fundraising**. VIP names: members' own **credits** choice | The design's "Transcript" box is removed until transcripts exist |
 | Reports list | **Reports** | |
 | Report article (`/reports/<slug>`) | Title, summary, byline, date, cover image, article text, original link, SEO: **Reports** | Page layout and article typography |
 | Archive | **Archive** | |
 | About | Intro, paragraphs, facts: **About page**. Portrait: **Page images** | Awards section copy and photos, gallery (design photo set) |
 | Booking | Hero photo: **Page images**. Clients: **Credits**. Emails: **Brand & SEO → Contact**. Requests: **Inbox → Booking & ads** | Service cards, ad products, how-it-works, gala gallery, stats strip (design copy and photos) |
-| Support (donate) | Pledges: **Supporters → Donations** | Amounts and copy. **Payments are blocked**: no provider connected |
-| VIP Club | Portrait: **Page images**. Sign-ups: **Supporters → VIP Club** | Tiers and benefits (design) |
+| Support (donate) | Gifts: **Donations**. Card gifts: Stripe (setup step 7) | Amounts and copy. No perks: plans are on the VIP Club page |
+| VIP Club | Portrait: **Page images**. Sign-ups: **Memberships**. Shows the Supporter plan and joins through an account once **Members & payments → Member accounts** is on | Benefits list (only what the site delivers), comparison table, FAQ |
+| Account (`/account/…`) | Plans: **Memberships**. Payment details: **Members & payments**. Live: **Live sessions**. Letters: **Briefings** | Page layout; hidden until member accounts are opened |
+| Locked items | Title and picture from the item; door copy | Shown to visitors whose plan doesn't open the item |
 | Guest request | Requests: **Inbox → Guest requests** | Copy |
 | Talent release | Signatures: **Inbox → Talent releases** (admins) | Legal text is versioned in code (`terms_version`), on purpose |
 | 404 | Fixed in code | |
@@ -391,16 +393,31 @@ Run on 2026-11-03 against the live project. Everything below was actually run.
 
 ---
 
+## Before opening member accounts
+
+A checklist for the day accounts and plans go public. Each item is in the setup steps above.
+
+1. **Email delivery (SMTP)** is set up (step 3). Without it, new members never get their confirmation link.
+2. **Sign-up settings** (step 2): sign-up on, confirm email on, secure email change on, anonymous sign-ins off, minimum password length 10, leaked password protection on.
+3. **Redirect URLs** include `/account/**` for the production address (step 1).
+4. **Manual payment details** are filled in (Site → Members & payments), or the team is ready to email payment details.
+5. **Card payments** are connected and tested in test mode (step 7), or you accept that cards go through emailed links for now.
+6. **Legal pages** (terms, privacy, refunds) are reviewed and linked in **Header & footer → Footer**.
+7. Turn on **Site → Members & payments → Open member accounts**. “Sign in” appears in the header, the VIP page joins through an account, and the Supporter plan appears.
+
 ## Known limits and blockers
 
 | Item | Status / what's needed |
 |---|---|
 | First owner account | Done (2026-11-04). Steps 1–3 above still apply |
 | Invitation and reset emails | **Needs SMTP** (step 3). The built-in sender is heavily rate-limited |
-| Payments | **Blocked**: no payment provider. Donations and VIP sign-ups are pledges |
+| Member accounts | Built and hidden. Open them in **Site → Members & payments** after the checklist below |
+| Card payments | Built (Stripe). Need the keys and webhook (setup step 7); until then cards fall back to the team's payment link |
+| VIP briefing by email | The briefing is read in the account; emailing it needs email delivery (SMTP) and a sending service |
+| Legal pages | Drafts in `docs/legal/` for James to review; Stripe live mode needs them published |
 | Social-share previews | Fixed in `index.html`. Per-page previews need pre-rendering or a server |
 | Visitor analytics | None connected. The overview shows real submission counts only, never invented traffic |
-| Transcripts | The episode page's transcript box is design copy; transcripts aren't stored yet |
+| Transcripts | Not stored; the design's transcript box is removed from episode pages until they exist |
 | Admin bundle size | ~845 KB (~237 KB gzipped), loaded only at `/admin`. The article editor (~440 KB) loads only when a report is opened, and the public site never loads it |
 | Video file size | Needs the Supabase global file size limit raised (setup step 6). Video views count as Storage egress |
 | Same-origin admin | The admin shares the site's origin, which makes previews work. Moving it to a subdomain would need a different preview mechanism |
