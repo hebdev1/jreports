@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Chip, ChipGroup, EYEBROW, Field, FormAlert, Honeypot, Spinner, focusFirstError } from '../components/ui';
-import { submitPledge } from '../lib/api';
+import { ApiError, submitPledge } from '../lib/api';
+import { cardsUnavailable, checkoutMessage, goTo, startCheckout } from '../lib/checkout';
 import { useConfig } from '../lib/content';
 import { useMember } from '../lib/member/session';
 import { money, withFees } from '../lib/format';
@@ -63,7 +64,19 @@ export default function Support() {
       focusFirstError(e.currentTarget as HTMLFormElement);
       return;
     }
-    void submit.run(() => submitPledge({ ...input, website }));
+    void submit.run(async () => {
+      // Card gifts go through Stripe once it is connected; until then (and for
+      // other methods) the gift is a pledge the team follows up on.
+      if (method === 'Card') {
+        const r = await startCheckout({ purpose: 'donation', amount_cents: cents, frequency: freq, cover_fees: coverFees, email: accountEmail ? undefined : email.trim() });
+        if (r.url) {
+          goTo.assign(r.url);
+          return new Promise<string>(() => undefined);
+        }
+        if (!cardsUnavailable(r)) throw new ApiError('validation', r.error === 'sign_in_required' ? 'Monthly card gifts need a free account, so you can stop them anytime. Sign in, or give once.' : checkoutMessage(r.error));
+      }
+      return submitPledge({ ...input, website });
+    });
   };
 
   return (
@@ -90,6 +103,11 @@ export default function Support() {
         </p>
       </div>
       <div className="card-pad" style={sx('background:#FFFFFF;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,0.11);padding:36px;display:flex;flex-direction:column;gap:22px;position:sticky;top:100px')}>
+        {params.get('gift') === 'thanks' && (
+          <div role="status" style={sx('background:#E8F5EE;border:1px solid #B9DFC8;color:#0E4D2C;border-radius:8px;padding:14px 16px;font-size:15px;line-height:1.55')}>
+            <b>Mèsi anpil.</b> Your card gift went through. Stripe emails your receipt.
+          </div>
+        )}
         {submit.done ? (
           <div role="status" style={sx('display:flex;flex-direction:column;gap:14px;padding:12px 0')}>
             <span aria-hidden="true" style={sx("width:56px;height:56px;border-radius:999px;background:#D21034;display:grid;place-items:center;font-family:'Playfair Display',serif;font-weight:700;font-size:22px;color:#FFFFFF")}>JR</span>

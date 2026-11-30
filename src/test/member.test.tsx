@@ -7,6 +7,7 @@ import { MEMBER_AUTH_KEY, getMemberState, memberAccessToken, readMemberSession, 
 import { clearResourceCache, useResource } from '../lib/resource';
 import { DEFAULT_CONFIG, type SiteConfig } from '../lib/siteConfig';
 import { memberFetch } from '../lib/supabase';
+import * as checkout from '../lib/checkout';
 import { rowState, tierOf, type MembershipRow } from '../lib/plans';
 import { routes } from '../router';
 
@@ -25,6 +26,7 @@ const fake = vi.hoisted(() => {
   return { client: { auth, rpc: vi.fn(), from: vi.fn(), functions: { invoke: vi.fn() } } };
 });
 vi.mock('../lib/member/client', () => ({ createMemberClient: () => fake.client }));
+vi.mock('../lib/checkout', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/checkout')>()), startCheckout: vi.fn(async () => ({ error: 'not_configured' })), openBillingPortal: vi.fn(async () => ({ error: 'not_configured' })) }));
 
 vi.mock('../lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/api')>();
@@ -338,5 +340,43 @@ describe('VIP page', () => {
     renderAt('/vip');
     expect(await screen.findByRole('form', { name: 'VIP membership request' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Supporter' })).not.toBeInTheDocument();
+  });
+});
+
+describe('paying for a plan by card', () => {
+  beforeEach(() => {
+    storeSession();
+    resetMemberForTests({ settled: true });
+    fake.client.auth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'member-token', expires_at: NOW_S() + 3600, user: { id: 'user-1', email: 'marie@example.com', email_confirmed_at: '2026-11-30T00:00:00Z', user_metadata: { display_name: 'Marie Joseph' } } } },
+    });
+    fake.client.rpc.mockImplementation(async (fn: string) => (fn === 'member_membership' || fn === 'member_payments' ? { data: [], error: null } : fn === 'member_profile' ? { data: [{ member_no: 'JR-M-1003', display_name: 'Marie Joseph', credit_name: '', show_in_credits: false, created_at: '2026-11-30T00:00:00Z' }], error: null } : { data: 0, error: null }));
+    withConfig({ membership: { enabled: true } });
+    vi.mocked(api.submitPledge).mockClear();
+  });
+
+  it('opens Stripe Checkout when card payments are connected', async () => {
+    vi.mocked(checkout.startCheckout).mockResolvedValueOnce({ url: 'https://checkout.stripe.com/c/pay/cs_test_vip' });
+    const assign = vi.spyOn(checkout.goTo, 'assign').mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    renderAt('/account/membership');
+    await user.click(await screen.findByRole('button', { name: 'Choose VIP' }));
+    await user.click(inMain().getByRole('button', { name: 'Card' }));
+    await user.click(inMain().getByRole('checkbox', { name: /I’ll pay \$45\.99 each month/ }));
+    await user.click(inMain().getByRole('button', { name: 'Join VIP' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_vip'));
+    expect(checkout.startCheckout).toHaveBeenCalledWith({ purpose: 'vip' });
+    expect(api.submitPledge).not.toHaveBeenCalled();
+    assign.mockRestore();
+  });
+
+  it('falls back to the team’s card link while Stripe isn’t connected', async () => {
+    const user = userEvent.setup();
+    renderAt('/account/membership');
+    await user.click(await screen.findByRole('button', { name: 'Choose Supporter' }));
+    await user.click(inMain().getByRole('button', { name: 'Card' }));
+    await user.click(inMain().getByRole('checkbox', { name: /I’ll pay \$5 each month/ }));
+    await user.click(inMain().getByRole('button', { name: 'Join Supporter' }));
+    await waitFor(() => expect(api.submitPledge).toHaveBeenCalledWith(expect.objectContaining({ kind: 'supporter', method: 'Card' })));
   });
 });

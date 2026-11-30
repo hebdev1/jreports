@@ -2,6 +2,7 @@
 import { useSearchParams } from 'react-router';
 import { Chip, ChipGroup, EYEBROW, Field, FormAlert, LoadError, Skeleton } from '../../components/ui';
 import { submitPledge } from '../../lib/api';
+import { cardsUnavailable, checkoutMessage, goTo, openBillingPortal, startCheckout } from '../../lib/checkout';
 import { useConfig } from '../../lib/content';
 import { dayOf, money } from '../../lib/format';
 import type { MemberClient } from '../../lib/member/client';
@@ -44,10 +45,19 @@ function MembershipBody({ user }: Readonly<{ user: MemberUser }>) {
   const gifts = rows.filter((r) => r.kind === 'donation');
   const open = (k: PlanKind) => rows.some((r) => r.kind === k && (r.status === 'pending_payment' || r.status === 'paid'));
   const joinable = (['supporter', 'vip'] as const).filter((k) => !open(k) && !(k === 'supporter' && tier === 2));
+  const backFromStripe = params.get('checkout') === 'success';
+
+  // Stripe confirms the payment to the site a few seconds after the visitor returns.
+  useEffect(() => {
+    if (!backFromStripe) return;
+    const timers = [4000, 10_000, 20_000].map((ms) => setTimeout(data.reload, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [backFromStripe, data.reload]);
 
   return (
     <AccountShell title="Membership" intro={`Your plan: ${TIER_NAMES[tier]}.`}>
       <div style={sx('display:flex;flex-direction:column;gap:20px;max-width:860px')}>
+        {backFromStripe && <Notice tone="success">Thank you! Your payment is being confirmed. Your plan appears here within a minute.</Notice>}
         {client === 'error' && <ClientUnavailable />}
         {data.status === 'error' && <LoadError message="We couldn’t load your membership." onRetry={data.reload} />}
         {data.status === 'loading' && client !== 'error' && <Skeleton count={2} css="height:140px" />}
@@ -249,6 +259,8 @@ function PlanCard({ row, client, payments, email, onChange }: Readonly<{ row: Me
         )}
       </p>
       {row.source === 'manual' && (st === 'pending' || st === 'active' || st === 'renewal_due') && <PaymentInstructions row={row} payments={payments} email={email} />}
+      {row.source === 'stripe' && row.cancel_at_period_end && st === 'active' && <p style={sx('margin:0;font-size:14px;color:#4A5578')}>It won’t renew: it ends on {until}.</p>}
+      {row.source === 'stripe' && <ManageBilling />}
       <FormAlert message={error} />
       {row.source === 'manual' && st !== 'ending' && (
         <CancelButton
@@ -258,6 +270,33 @@ function PlanCard({ row, client, payments, email, onChange }: Readonly<{ row: Me
         />
       )}
     </section>
+  );
+}
+
+/** Card plans and gifts are managed on Stripe's page: cancel, change the card, invoices. */
+function ManageBilling() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div style={sx('display:flex;flex-direction:column;gap:8px;align-items:flex-start')}>
+      <Button
+        type="button"
+        variant="secondary"
+        busy={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          const r = await openBillingPortal();
+          setBusy(false);
+          if (r.url) goTo.assign(r.url);
+          else setError('The billing page couldn’t open. Please try again.');
+        }}
+      >
+        Manage billing
+      </Button>
+      <span style={sx('font-size:13px;color:#6B6B6B')}>Cancel, change your card or download receipts on Stripe’s secure page.</span>
+      <FormAlert message={error} />
+    </div>
   );
 }
 
@@ -275,6 +314,7 @@ function GiftRow({ row, client, onChange }: Readonly<{ row: MembershipRow; clien
         <span style={sx('font-size:13px;color:#4A5578')}>{label}</span>
       </div>
       <FormAlert message={error} />
+      {row.source === 'stripe' && row.frequency === 'monthly' && st !== 'ended' && <ManageBilling />}
       {row.source === 'manual' && ((row.frequency === 'monthly' && (st === 'active' || st === 'renewal_due')) || st === 'pending') && (
         <CancelButton
           label={row.frequency === 'monthly' ? 'Stop this monthly gift' : 'Cancel this pledge'}
@@ -318,6 +358,20 @@ function JoinCard({ kind, preselected, defaultName, email, upgrade, onJoined }: 
     setBusy(true);
     setError(null);
     try {
+      // Card: Stripe Checkout (or an upgrade on the same card subscription). Until
+      // card payments are connected, it falls back to the team's emailed card link.
+      if (method === 'Card') {
+        const r = await startCheckout({ purpose: kind });
+        if (r.url) return goTo.assign(r.url);
+        if (r.upgraded) {
+          onJoined();
+          return;
+        }
+        if (!cardsUnavailable(r)) {
+          setError(checkoutMessage(r.error));
+          return;
+        }
+      }
       // The database links the plan to the account and uses its confirmed email.
       await submitPledge({ kind, frequency: 'monthly', amountCents: plan.cents, coverFees: false, method, tier: null, fullName: name.trim(), email, agreed, website: '' });
       onJoined();
@@ -355,14 +409,18 @@ function JoinCard({ kind, preselected, defaultName, email, upgrade, onJoined }: 
             ))}
           </ChipGroup>
           <p style={sx('margin:0;font-size:13px;line-height:1.5;color:#4A5578')}>
-            {method === 'Card' ? 'James’s team will email you a secure card payment link.' : `After you join, this page shows how to send ${plan.price.replace('/mo', '')} by ${method}.`} Your plan starts once the first payment is confirmed.
+            {method === 'Card'
+              ? upgrade
+                ? 'If you pay for Supporter by card, you’re charged the difference now and your card plan becomes VIP.'
+                : 'You pay on Stripe’s secure page; your plan starts as soon as the payment goes through.'
+              : `After you join, this page shows how to send ${plan.price.replace('/mo', '')} by ${method}. Your plan starts once the team confirms the payment.`}
           </p>
           <label style={sx('display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5;color:#4A5578;cursor:pointer')}>
             <input type="checkbox" checked={agreed} onChange={() => setAgreed(!agreed)} aria-invalid={errors.agreed ? true : undefined} style={sx('accent-color:#D21034;width:18px;height:18px;margin-top:1px;flex-shrink:0')} />
             I’ll pay {plan.price.replace('/mo', '')} each month until I cancel. I can cancel here anytime.
           </label>
           {errors.agreed && <span style={{ fontSize: 13, color: '#B00D2B' }}>{errors.agreed}</span>}
-          {upgrade && <Notice>Your Supporter plan keeps running until you cancel it above.</Notice>}
+          {upgrade && method !== 'Card' && <Notice>Your Supporter plan keeps running until you cancel it above.</Notice>}
           <FormAlert message={error} />
           <Button type="submit" busy={busy} style={{ alignSelf: 'flex-start' }}>
             Join {plan.name}

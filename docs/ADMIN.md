@@ -76,6 +76,20 @@ The `videos` bucket accepts files up to 5 GB, but Supabase also has a project-wi
 
 Videos are served from Supabase Storage, so every view counts as egress. The Pro plan includes 250 GB a month, then bills per GB (see Supabase pricing). If episode videos become popular, keep YouTube as the main player, or move video hosting to a streaming service.
 
+### 7. Card payments (Stripe)
+
+Plans and gifts can be paid by card through Stripe. Until this is done, “Card” falls back to the team emailing a payment link, and everything else works.
+
+1. Create a Stripe account. Start in **test mode** (no real money; test cards such as `4242 4242 4242 4242`).
+2. In Stripe, **Developers → API keys**: copy the **secret key** (`sk_test_…`).
+3. **Developers → Webhooks → Add endpoint**: URL `https://zadipaukhnycrjuixxhj.supabase.co/functions/v1/stripe-webhook`, events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Copy its **signing secret** (`whsec_…`).
+4. In Supabase, **Edge Functions → Secrets**, add `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `SITE_URL` (e.g. `https://jamesreports.com`, where Stripe sends people back).
+5. In Stripe, **Settings → Billing → Customer portal**: allow cancelling (at the end of the billing period) and updating the payment method; leave plan switching off.
+6. In the admin, **Site → Members & payments → Card payments → Set up the plans in Stripe** (owners). It creates the Supporter and VIP prices once.
+7. Test a payment with a test card, check it appears in **Memberships**, then repeat steps 2–6 with the **live** keys (the live webhook has its own signing secret). Turn on **Radar** (fraud protection) before going live.
+
+Stripe needs the site to show its terms, privacy and refund policy before live payments.
+
 ---
 
 ## Roles

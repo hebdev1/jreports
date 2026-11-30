@@ -17,6 +17,7 @@ import { useAuth } from '@/admin/lib/auth';
 import { useSaveConfig, useSiteConfig } from '@/admin/lib/data';
 import { toAdminError } from '@/admin/lib/errors';
 import { timeAgo } from '@/admin/lib/format';
+import { sb } from '@/admin/lib/supabase';
 import { DEFAULT_CONFIG, HOME_SECTIONS, IMAGE_SLOTS, type ConfigKey, type HomeSectionKey, type SiteConfig } from '@/lib/siteConfig';
 
 const httpsOrEmpty = z.string().trim().max(500).refine((v) => v === '' || /^https:\/\/\S+$/.test(v), 'Use an https:// link, or leave it empty.');
@@ -465,9 +466,80 @@ const paymentsSchema = z.object({
   note: z.string().trim().max(300),
 });
 
+interface StripeStatus {
+  connected: boolean;
+  mode?: 'test' | 'live';
+  webhook: boolean;
+  prices: Array<{ lookup_key: string; name: string; cents: number; ready: boolean }>;
+}
+
+/** Card payments: whether Stripe is connected, and (owners) creating the two plan prices once. */
+function StripePanel() {
+  const { can } = useAuth();
+  const owner = can('manage_team');
+  const [status, setStatus] = useState<StripeStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const call = useCallback(async (action: 'status' | 'create') => {
+    setBusy(true);
+    setError(null);
+    const { data, error: e } = await sb.functions.invoke('stripe-setup', { body: { action } });
+    setBusy(false);
+    if (e || !data) return setError('The Stripe connection couldn’t be checked. Try again.');
+    setStatus(data as StripeStatus);
+    if (action === 'create') toast.success('The Supporter and VIP prices are ready in Stripe.');
+  }, []);
+  useEffect(() => {
+    if (owner) void call('status');
+  }, [owner, call]);
+  const allReady = status?.connected && status.prices.every((p) => p.ready);
+  return (
+    <section aria-labelledby="stripe-title" className="rounded-xl border bg-card shadow-[0_1px_2px_rgba(11,31,92,0.04)]">
+      <div className="border-b px-5 py-4">
+        <h2 id="stripe-title" className="text-[15px] font-semibold">
+          Card payments (Stripe)
+        </h2>
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          With Stripe connected, members pay plans and gifts by card on Stripe’s secure page, renewals happen on their own, and payments appear in Memberships and Donations automatically. Until then, “Card” falls back to the team emailing a payment link.
+        </p>
+      </div>
+      <div className="grid gap-3 p-5 text-sm">
+        {!owner ? (
+          <p className="text-muted-foreground">Only owners can check or set up the Stripe connection.</p>
+        ) : !status ? (
+          <p className="flex items-center gap-2 text-muted-foreground">{busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />} {error ?? 'Checking…'}</p>
+        ) : !status.connected ? (
+          <p className="text-muted-foreground">Not connected. Add <code>STRIPE_SECRET_KEY</code> and <code>STRIPE_WEBHOOK_SECRET</code> to the Supabase function secrets (see the admin guide), then come back here.</p>
+        ) : (
+          <>
+            <p>
+              Connected in <strong>{status.mode === 'live' ? 'live' : 'test'} mode</strong>
+              {status.mode === 'test' && ' (test cards only; no real money)'}. Webhook secret: {status.webhook ? 'set' : <span className="text-destructive">missing (payments won’t be recorded)</span>}.
+            </p>
+            <ul className="grid gap-1">
+              {status.prices.map((p) => (
+                <li key={p.lookup_key}>
+                  {p.name} (${(p.cents / 100).toFixed(2)} a month): {p.ready ? 'ready' : <span className="text-warning">not created yet</span>}
+                </li>
+              ))}
+            </ul>
+            {!allReady && (
+              <Button type="button" className="justify-self-start" disabled={busy} onClick={() => void call('create')}>
+                {busy && <Loader2 className="animate-spin" aria-hidden="true" />} Set up the plans in Stripe
+              </Button>
+            )}
+          </>
+        )}
+        {error && status && <p className="text-destructive">{error}</p>}
+      </div>
+    </section>
+  );
+}
+
 export function MembersSettingsPage() {
   return (
-    <SettingsPage title="Members & payments" description="Member accounts on the website, and where members send payments that aren’t made by card.">
+    <SettingsPage title="Members & payments" description="Member accounts on the website, card payments, and where members send payments that aren’t made by card.">
+      <StripePanel />
       <ConfigForm
         configKey="membership"
         title="Member accounts"

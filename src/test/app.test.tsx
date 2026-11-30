@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../lib/api';
+import * as checkout from '../lib/checkout';
 import { clearResourceCache } from '../lib/resource';
 import { DEFAULT_CONFIG, type SiteConfig } from '../lib/siteConfig';
 import type { Episode, Sponsor } from '../lib/types';
@@ -26,6 +27,11 @@ vi.mock('../lib/api', async (importOriginal) => {
     submitPledge: vi.fn(async () => 'JR-D-1001'),
     signTalentRelease: vi.fn(),
   };
+});
+
+vi.mock('../lib/checkout', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/checkout')>();
+  return { ...actual, startCheckout: vi.fn(async () => ({ error: 'not_configured' })), openBillingPortal: vi.fn(async () => ({ error: 'not_configured' })) };
 });
 
 const EPISODES: Episode[] = [
@@ -244,7 +250,23 @@ describe('donation form', () => {
     await user.type(within(form).getByRole('textbox', { name: 'Email for receipt' }), 'marie@example.com');
     await user.click(within(form).getByRole('button', { name: 'One time' }));
     await user.click(within(form).getByRole('button', { name: 'Pledge $51.50' }));
-    expect(api.submitPledge).toHaveBeenCalledWith(expect.objectContaining({ kind: 'donation', frequency: 'once', amountCents: 5000, coverFees: true, tier: null }));
+    // Card payments aren't connected here, so the card gift falls back to a pledge.
+    expect(checkout.startCheckout).toHaveBeenCalledWith({ purpose: 'donation', amount_cents: 5000, frequency: 'once', cover_fees: true, email: 'marie@example.com' });
+    await waitFor(() => expect(api.submitPledge).toHaveBeenCalledWith(expect.objectContaining({ kind: 'donation', frequency: 'once', amountCents: 5000, coverFees: true, tier: null })));
     await waitFor(() => expect(screen.getByText(/no money was taken/)).toBeInTheDocument());
+  });
+
+  it('sends a card gift to Stripe once card payments are connected', async () => {
+    vi.mocked(checkout.startCheckout).mockResolvedValueOnce({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
+    const assign = vi.spyOn(checkout.goTo, 'assign').mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    renderAt('/support?amount=25');
+    const form = await screen.findByRole('form', { name: 'Make a gift' });
+    await user.type(within(form).getByRole('textbox', { name: 'Email for receipt' }), 'marie@example.com');
+    await user.click(within(form).getByRole('button', { name: 'One time' }));
+    await user.click(within(form).getByRole('button', { name: /Pledge \$25\.75/ }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_1'));
+    expect(api.submitPledge).not.toHaveBeenCalled();
+    assign.mockRestore();
   });
 });
