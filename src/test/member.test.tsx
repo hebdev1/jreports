@@ -7,6 +7,7 @@ import { MEMBER_AUTH_KEY, getMemberState, memberAccessToken, readMemberSession, 
 import { clearResourceCache, useResource } from '../lib/resource';
 import { DEFAULT_CONFIG, type SiteConfig } from '../lib/siteConfig';
 import { memberFetch } from '../lib/supabase';
+import { rowState, tierOf, type MembershipRow } from '../lib/plans';
 import { routes } from '../router';
 
 const fake = vi.hoisted(() => {
@@ -34,6 +35,7 @@ vi.mock('../lib/api', async (importOriginal) => {
     fetchArchive: vi.fn(async () => []),
     fetchSponsors: vi.fn(async () => []),
     fetchSiteConfig: vi.fn(),
+    submitPledge: vi.fn(async () => 'JR-S-1001'),
   };
 });
 
@@ -235,5 +237,103 @@ describe('account pages', () => {
     await user.click(submit);
     expect(await screen.findByText(/has an account, a reset link is on its way/)).toHaveTextContent('If nobody@example.com has an account, a reset link is on its way.');
     expect(fake.client.auth.resetPasswordForEmail).toHaveBeenCalledWith('nobody@example.com', { redirectTo: `${window.location.origin}/account/reset-password` });
+  });
+});
+
+describe('plans', () => {
+  const base: MembershipRow = {
+    id: 'r1', reference: 'JR-S-1001', kind: 'supporter', frequency: 'monthly', amount_cents: 500, total_cents: 500, method: 'Zelle', status: 'pending_payment',
+    source: 'manual', created_at: '2026-11-30T00:00:00Z', paid_at: null, paid_through: null, cancel_at_period_end: false, cancel_requested_at: null,
+  };
+  const now = Date.parse('2026-12-01T00:00:00Z');
+
+  it('gives the level the database gives', () => {
+    expect(tierOf([base], now)).toBe(0);
+    expect(tierOf([{ ...base, status: 'paid', paid_through: '2026-12-20T00:00:00Z' }], now)).toBe(1);
+    expect(tierOf([{ ...base, status: 'cancelled', paid_through: '2026-12-20T00:00:00Z' }], now)).toBe(1);
+    expect(tierOf([{ ...base, status: 'paid', paid_through: '2026-11-20T00:00:00Z' }], now)).toBe(0);
+    expect(tierOf([{ ...base, status: 'paid', paid_through: '2026-12-20T00:00:00Z' }, { ...base, kind: 'vip', status: 'paid', paid_through: '2026-12-02T00:00:00Z' }], now)).toBe(2);
+    expect(tierOf([{ ...base, kind: 'donation', status: 'paid', paid_through: '2026-12-20T00:00:00Z' }], now)).toBe(0);
+  });
+
+  it('describes where a plan stands', () => {
+    expect(rowState(base, now)).toBe('pending');
+    expect(rowState({ ...base, status: 'paid', paid_through: '2026-12-20T00:00:00Z' }, now)).toBe('active');
+    expect(rowState({ ...base, status: 'paid', paid_through: '2026-11-20T00:00:00Z' }, now)).toBe('renewal_due');
+    expect(rowState({ ...base, status: 'cancelled', paid_through: '2026-12-20T00:00:00Z' }, now)).toBe('ending');
+    expect(rowState({ ...base, status: 'cancelled' }, now)).toBe('ended');
+  });
+});
+
+describe('membership page', () => {
+  function memberRpc(rows: MembershipRow[]) {
+    fake.client.rpc.mockImplementation(async (fn: string) => {
+      if (fn === 'member_membership') return { data: rows, error: null };
+      if (fn === 'member_payments') return { data: [], error: null };
+      if (fn === 'member_profile') return { data: [{ member_no: 'JR-M-1003', display_name: 'Marie Joseph', credit_name: '', show_in_credits: false, created_at: '2026-11-30T00:00:00Z' }], error: null };
+      return { data: 0, error: null };
+    });
+  }
+
+  beforeEach(() => {
+    storeSession();
+    resetMemberForTests({ settled: true });
+    fake.client.auth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'member-token', expires_at: NOW_S() + 3600, user: { id: 'user-1', email: 'marie@example.com', email_confirmed_at: '2026-11-30T00:00:00Z', user_metadata: { display_name: 'Marie Joseph' } } } },
+    });
+    vi.mocked(api.submitPledge).mockClear();
+  });
+
+  it('shows how to pay a pending plan with the team’s details', async () => {
+    withConfig({ membership: { enabled: true }, payments: { cashapp: '', zelle: 'pay@jamesreports.com', paypal: '', note: 'Put your reference in the memo.' } });
+    memberRpc([
+      { id: 'r1', reference: 'JR-S-1001', kind: 'supporter', frequency: 'monthly', amount_cents: 500, total_cents: 500, method: 'Zelle', status: 'pending_payment', source: 'manual', created_at: '2026-11-30T00:00:00Z', paid_at: null, paid_through: null, cancel_at_period_end: false, cancel_requested_at: null },
+    ]);
+    renderAt('/account/membership');
+    expect(await screen.findByText('Awaiting your first payment')).toBeInTheDocument();
+    expect(inMain().getByText(/with Zelle to/).textContent).toBe('Send $5 with Zelle to pay@jamesreports.com, with JR-S-1001 in the memo.');
+    expect(inMain().getByText('Put your reference in the memo.')).toBeInTheDocument();
+    // The Supporter plan is already requested; VIP can still be chosen.
+    expect(inMain().queryByRole('button', { name: 'Choose Supporter' })).not.toBeInTheDocument();
+    expect(inMain().getByRole('button', { name: 'Choose VIP' })).toBeInTheDocument();
+  });
+
+  it('joins a plan from the account', async () => {
+    withConfig({ membership: { enabled: true } });
+    memberRpc([]);
+    const user = userEvent.setup();
+    renderAt('/account/membership');
+    await user.click(await screen.findByRole('button', { name: 'Choose Supporter' }));
+    await user.click(inMain().getByRole('button', { name: 'Join Supporter' }));
+    expect(inMain().getByText('Agree to the monthly payment to continue.')).toBeInTheDocument();
+    await user.click(inMain().getByRole('checkbox', { name: /I’ll pay \$5 each month/ }));
+    await user.click(inMain().getByRole('button', { name: 'Join Supporter' }));
+    await waitFor(() => expect(api.submitPledge).toHaveBeenCalledWith(expect.objectContaining({ kind: 'supporter', frequency: 'monthly', amountCents: 500, method: 'Zelle', agreed: true })));
+  });
+
+  it('says plans open soon while accounts are closed', async () => {
+    memberRpc([]);
+    renderAt('/account/membership');
+    expect(await screen.findByText('Paid plans open soon. Your free account is ready for them.')).toBeInTheDocument();
+    expect(inMain().queryByRole('button', { name: /Choose/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('VIP page', () => {
+  it('sends visitors through an account once accounts are open', async () => {
+    resetMemberForTests({ settled: true });
+    withConfig({ membership: { enabled: true } });
+    renderAt('/vip');
+    const join = await screen.findByRole('link', { name: 'Create a free account' });
+    expect(join).toHaveAttribute('href', `/account/sign-up?next=${encodeURIComponent('/account/membership?plan=vip')}`);
+    expect(screen.getByRole('columnheader', { name: 'Supporter' })).toBeInTheDocument();
+    expect(screen.queryByText(/audio feed/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps the pledge form and hides the Supporter plan while accounts are closed', async () => {
+    resetMemberForTests({ settled: true });
+    renderAt('/vip');
+    expect(await screen.findByRole('form', { name: 'VIP membership request' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Supporter' })).not.toBeInTheDocument();
   });
 });

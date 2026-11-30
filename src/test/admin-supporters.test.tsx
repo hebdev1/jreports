@@ -8,7 +8,7 @@ import { useAuth } from '@/admin/lib/auth';
 import { can, type Permission, type Role } from '@/admin/lib/permissions';
 import { sb } from '@/admin/lib/supabase';
 import { flatNav } from '@/admin/nav';
-import { followUpMail, PledgePage, pledgeAmount, SupportersPage, type Pledge, type PledgeSummary } from '@/admin/routes/supporters';
+import { followUpMail, PledgePage, pledgeAmount, pledgeState, SupportersPage, VipRedirect, type Pledge, type PledgeSummary } from '@/admin/routes/supporters';
 
 vi.mock('@/admin/lib/auth', () => ({ useAuth: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -44,15 +44,17 @@ vi.mock('@/admin/lib/supabase', () => {
 const VIP: Pledge = {
   id: 'p1', reference: 'JR-VIP-1001', kind: 'vip', frequency: 'monthly', amount_cents: 4599, cover_fees: false, total_cents: 4599, method: 'Zelle', tier: 'VIP',
   full_name: 'Marie Joseph', email: 'marie@example.com', status: 'pending_payment', notes: '', created_at: '2026-11-04T12:00:00Z', updated_at: null, paid_at: null,
+  user_id: 'u1', source: 'manual', paid_through: null, cancel_requested_at: null,
 };
 const SUMMARY: PledgeSummary = {
   period: { pledges: 3, pledged_cents: 13797, paid: 1, paid_cents: 4599 },
   status: { pending_payment: 2, paid: 1, cancelled: 0 },
   pending_cents: 9198,
+  renewal_due: 1,
   monthly_active: { count: 1, people: 1, cents: 4599 },
   one_time_paid: { count: 0, cents: 0 },
   by_method: { Zelle: 2, PayPal: 1 },
-  by_tier: { VIP: 3 },
+  by_tier: { VIP: 2, Supporter: 1 },
 };
 
 function asRole(role: Role) {
@@ -65,9 +67,11 @@ function renderAt(path: string) {
       {
         element: <ConfirmProvider><RouteOutlet /></ConfirmProvider>,
         children: [
-          { path: '/admin/vip', element: <SupportersPage kind="vip" /> },
-          { path: '/admin/vip/:id', element: <PledgePage kind="vip" /> },
+          { path: '/admin/memberships', element: <SupportersPage kind="membership" /> },
+          { path: '/admin/memberships/:id', element: <PledgePage kind="membership" /> },
           { path: '/admin/donations/:id', element: <PledgePage kind="donation" /> },
+          { path: '/admin/vip', element: <VipRedirect /> },
+          { path: '/admin/vip/:id', element: <VipRedirect /> },
         ],
       },
     ],
@@ -89,9 +93,10 @@ beforeEach(() => {
   calls.length = 0;
   tables = {
     support_pledges: () => ({ data: [VIP], error: null, count: 1 }),
+    pledge_payments: () => ({ data: [], error: null }),
     audit_log: () => ({ data: [], error: null }),
   };
-  vi.mocked(sb.rpc).mockReset().mockResolvedValue({ data: SUMMARY, error: null } as never);
+  vi.mocked(sb.rpc).mockReset().mockImplementation(((fn: string) => Promise.resolve(fn === 'admin_pledge_summary' ? { data: SUMMARY, error: null } : { data: { status: 'paid' }, error: null })) as never);
   asRole('admin');
 });
 
@@ -103,59 +108,100 @@ describe('supporter helpers', () => {
     expect(mail).toMatch(/^mailto:marie@example\.com\?subject=Your James Reports VIP Club membership \(JR-VIP-1001\)/);
     expect(mail).toContain('Hi Marie,');
     expect(mail).toContain('You chose to pay by Zelle');
-    expect(decodeURIComponent(followUpMail({ ...VIP, status: 'paid' }))).not.toContain('payment details');
+    const later = Date.parse('2027-02-01T00:00:00Z');
+    const lapsed = decodeURIComponent(followUpMail({ ...VIP, status: 'paid', paid_through: '2027-01-04T12:00:00Z' }, later));
+    expect(lapsed).toContain('Your membership was paid through');
+    expect(decodeURIComponent(followUpMail({ ...VIP, status: 'paid', paid_through: '2027-03-04T12:00:00Z' }, later))).not.toContain('payment details');
   });
 
-  it('shows both tabs in the sidebar for every team role', () => {
+  it('tells an active membership from one due for renewal or ending', () => {
+    const now = Date.parse('2026-12-01T00:00:00Z');
+    expect(pledgeState(VIP, now)).toBe('pending_payment');
+    expect(pledgeState({ ...VIP, status: 'paid', paid_through: '2026-12-15T00:00:00Z' }, now)).toBe('active');
+    expect(pledgeState({ ...VIP, status: 'paid', paid_through: '2026-11-15T00:00:00Z' }, now)).toBe('renewal_due');
+    expect(pledgeState({ ...VIP, status: 'cancelled', paid_through: '2026-12-15T00:00:00Z' }, now)).toBe('ending');
+    expect(pledgeState({ ...VIP, status: 'cancelled', paid_through: null }, now)).toBe('cancelled');
+  });
+
+  it('shows Members, Memberships and Donations to every team role', () => {
     for (const role of ['viewer', 'editor', 'admin', 'owner'] as const) {
       const titles = flatNav(role).map((n) => n.title);
-      expect(titles).toContain('VIP Club');
+      expect(titles).toContain('Members');
+      expect(titles).toContain('Memberships');
       expect(titles).toContain('Donations');
-      expect(titles).not.toContain('Pledges');
+      expect(titles).not.toContain('VIP Club');
     }
   });
 });
 
-describe('VIP Club tab', () => {
-  it('shows the summary from the database and the members list', async () => {
-    renderAt('/admin/vip');
+describe('Memberships tab', () => {
+  it('shows the summary from the database and lists both plans', async () => {
+    renderAt('/admin/memberships');
     expect(await screen.findByText('Active members')).toBeInTheDocument();
-    expect(sb.rpc).toHaveBeenCalledWith('admin_pledge_summary', expect.objectContaining({ p_kind: 'vip' }));
-    expect(await screen.findByText('$45.99 a month in paid memberships')).toBeInTheDocument();
-    expect(screen.getByText('$91.98 a month if all pay')).toBeInTheDocument();
+    expect(sb.rpc).toHaveBeenCalledWith('admin_pledge_summary', expect.objectContaining({ p_kind: 'membership' }));
+    expect(await screen.findByText('$91.98 a month if all pay')).toBeInTheDocument();
+    expect(screen.getByText('paid time has run out')).toBeInTheDocument();
     const row = await screen.findByRole('link', { name: /Marie Joseph/ });
-    expect(row).toHaveAttribute('href', '/admin/vip/p1');
-    expect(calls).toContainEqual({ table: 'support_pledges', method: 'eq', args: ['kind', 'vip'] });
+    expect(row).toHaveAttribute('href', '/admin/memberships/p1');
+    expect(calls).toContainEqual({ table: 'support_pledges', method: 'in', args: ['kind', ['supporter', 'vip']] });
+  });
+
+  it('sends old VIP Club links to Memberships', async () => {
+    const router = renderAt('/admin/vip/p1');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/memberships/p1'));
   });
 });
 
 describe('pledge detail page', () => {
-  it('shows the pledge and lets an admin mark it paid after confirming', async () => {
+  it('records a month’s payment through the ledger after confirming', async () => {
     const user = userEvent.setup();
-    renderAt('/admin/vip/p1');
+    renderAt('/admin/memberships/p1');
     expect(await screen.findByRole('heading', { level: 1, name: 'Marie Joseph' })).toBeInTheDocument();
     expect(screen.getAllByText('JR-VIP-1001').length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: /Email Marie/ }).getAttribute('href')).toMatch(/^mailto:marie@example\.com/);
-    await user.click(screen.getByRole('button', { name: 'Mark as paid' }));
+    expect(screen.getByRole('link', { name: /Open member account/ })).toHaveAttribute('href', '/admin/members/u1');
+    await user.click(screen.getByRole('button', { name: 'Record a month’s payment' }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent('Only do this once $45.99 / month has actually arrived');
-    await user.click(within(dialog).getByRole('button', { name: 'Mark as paid' }));
-    await waitFor(() => expect(calls).toContainEqual({ table: 'support_pledges', method: 'update', args: [{ status: 'paid' }] }));
-    expect(calls).toContainEqual({ table: 'support_pledges', method: 'is', args: ['updated_at', null] });
+    expect(dialog).toHaveTextContent('Only once $45.99 / month has actually arrived (by Zelle). Access is then paid through');
+    await user.click(within(dialog).getByRole('button', { name: 'Record payment' }));
+    await waitFor(() => expect(sb.rpc).toHaveBeenCalledWith('admin_record_payment', { p_pledge: 'p1', p_expected_updated_at: null, p_note: '' }));
+    // Status never changes by a direct update any more.
+    expect(calls.some((c) => c.method === 'update')).toBe(false);
+  });
+
+  it('lists payments and voids one with a reason', async () => {
+    tables.support_pledges = () => ({ data: [{ ...VIP, status: 'paid', paid_through: '2099-01-04T12:00:00Z', updated_at: '2026-11-05T00:00:00Z' }], error: null });
+    tables.pledge_payments = () => ({
+      data: [{ id: 'pay1', amount_cents: 4599, period_start: '2026-11-05T00:00:00Z', period_end: '2026-12-05T00:00:00Z', source: 'manual', method: 'Zelle', note: '', created_at: '2026-11-05T00:00:00Z', voided_at: null, void_reason: '' }],
+      error: null,
+    });
+    const user = userEvent.setup();
+    renderAt('/admin/memberships/p1');
+    await user.click(await screen.findByRole('button', { name: 'Void' }));
+    await user.type(screen.getByLabelText('Why is this payment voided?'), 'Recorded twice');
+    await user.click(screen.getByRole('button', { name: 'Void payment' }));
+    await waitFor(() => expect(sb.rpc).toHaveBeenCalledWith('admin_void_payment', { p_payment: 'pay1', p_reason: 'Recorded twice' }));
   });
 
   it('is read-only for viewers', async () => {
     asRole('viewer');
-    renderAt('/admin/vip/p1');
+    renderAt('/admin/memberships/p1');
     expect(await screen.findByRole('heading', { level: 1, name: 'Marie Joseph' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Mark as paid' })).not.toBeInTheDocument();
-    expect(screen.getByText('Only admins and owners can change a pledge’s status.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record a month’s payment' })).not.toBeInTheDocument();
+    expect(screen.getByText('Only admins and owners can record payments or change a pledge’s status.')).toBeInTheDocument();
     expect(screen.getByRole('textbox')).toBeDisabled();
   });
 
-  it('sends a donation opened under the VIP address to the right tab', async () => {
+  it('leaves card payments to Stripe', async () => {
+    tables.support_pledges = () => ({ data: [{ ...VIP, source: 'stripe', status: 'paid', paid_through: '2099-01-04T12:00:00Z' }], error: null });
+    renderAt('/admin/memberships/p1');
+    expect(await screen.findByText(/Paid by card through Stripe/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Record/ })).not.toBeInTheDocument();
+  });
+
+  it('sends a donation opened under the Memberships address to the right tab', async () => {
     tables.support_pledges = () => ({ data: [{ ...VIP, kind: 'donation', reference: 'JR-D-1001', tier: null }], error: null });
-    const router = renderAt('/admin/vip/p1');
+    const router = renderAt('/admin/memberships/p1');
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/donations/p1'));
   });
 });

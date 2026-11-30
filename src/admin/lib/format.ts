@@ -6,6 +6,11 @@ export function formatDateTime(iso: string | null | undefined): string {
   return iso ? dateTime.format(new Date(iso)) : '—';
 }
 
+/** A timestamp's date only (e.g. "Jan 30, 2027"). */
+export function formatDate(iso: string | null | undefined): string {
+  return iso ? dateOnly.format(new Date(iso)) : '—';
+}
+
 /** Calendar dates stored as YYYY-MM-DD, shown without a timezone shift. */
 export function formatDay(day: string | null | undefined): string {
   if (!day) return '—';

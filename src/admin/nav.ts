@@ -19,6 +19,7 @@ import {
   Tv,
   UserRound,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import type { Dashboard } from './lib/data';
@@ -81,9 +82,10 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    label: 'Supporters',
+    label: 'Members & supporters',
     items: [
-      { title: 'VIP Club', to: '/admin/vip', icon: Crown, permission: 'view', badge: 'vip_unpaid', keywords: ['members', 'membership', 'pledges', 'subscription'] },
+      { title: 'Members', to: '/admin/members', icon: UserRound, permission: 'view', keywords: ['accounts', 'users', 'sign-ups', 'profiles'] },
+      { title: 'Memberships', to: '/admin/memberships', icon: Crown, permission: 'view', badge: 'memberships_attention', keywords: ['vip', 'vip club', 'supporter', 'plans', 'pledges', 'subscription', 'renewals', 'payments'] },
       { title: 'Donations', to: '/admin/donations', icon: HandHeart, permission: 'view', badge: 'donations_unpaid', keywords: ['donate', 'gifts', 'donors', 'pledges', 'payments', 'fundraising'] },
     ],
   },
@@ -95,6 +97,7 @@ export const NAV: NavGroup[] = [
       { title: 'Watch & podcast', to: '/admin/site/watch', icon: Tv, permission: 'view', keywords: ['tv', 'channels', 'playlists', 'youtube'] },
       { title: 'About page', to: '/admin/site/about', icon: UserRound, permission: 'view', keywords: ['bio', 'biography'] },
       { title: 'Brand & SEO', to: '/admin/site/brand', icon: Palette, permission: 'view', keywords: ['name', 'seo', 'contact', 'images', 'logo'] },
+      { title: 'Members & payments', to: '/admin/site/members', icon: Wallet, permission: 'view', keywords: ['accounts', 'sign up', 'cash app', 'zelle', 'paypal', 'payment details', 'open'] },
     ],
   },
   {

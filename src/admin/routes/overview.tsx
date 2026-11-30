@@ -176,7 +176,7 @@ export function OverviewPage() {
     ? [
         { n: d.pending.booking_new, label: 'new booking & ad requests', to: '/admin/inbox/bookings?status=new', icon: CalendarCheck },
         { n: d.pending.guest_new, label: 'new guest requests', to: '/admin/inbox/guests?status=new', icon: Mic },
-        { n: d.pending.vip_unpaid, label: 'VIP memberships awaiting payment', to: '/admin/vip?status=pending_payment', icon: Crown },
+        { n: d.pending.memberships_attention ?? d.pending.vip_unpaid, label: 'memberships awaiting a payment or due for renewal', to: '/admin/memberships', icon: Crown },
         { n: d.pending.donations_unpaid, label: 'donations awaiting payment', to: '/admin/donations?status=pending_payment', icon: HandCoins },
         ...CONTENT.map((c) => ({ n: drafts.data?.[c.entity] ?? 0, label: `live ${c.label.toLowerCase()} with unpublished changes`, to: c.to, icon: PenLine })),
       ].filter((x) => x.n > 0)
@@ -187,7 +187,8 @@ export function OverviewPage() {
     fundraising && fundraising.goalCents === null && { text: 'The monthly fundraising goal isn’t set, so the progress bar is hidden.', to: '/admin/site/home', action: 'Set the goal' },
     d && d.episodes_without_media > 0 && { text: `${d.episodes_without_media} published episode${d.episodes_without_media === 1 ? ' has' : 's have'} no video or audio.`, to: '/admin/episodes?status=published', action: 'Review episodes' },
     (missingAlt.data ?? 0) > 0 && { text: `${missingAlt.data} image${missingAlt.data === 1 ? ' is' : 's are'} missing a description for screen readers.`, to: '/admin/media', action: 'Add descriptions' },
-    { text: 'Payments aren’t connected: donations and VIP sign-ups are recorded as pledges and no money is collected online.', to: '/admin/donations', action: 'View donations' },
+    { text: 'Card payments aren’t connected yet: plans and donations are recorded as pledges, and the team records each payment that arrives.', to: '/admin/memberships', action: 'View memberships' },
+    config.data && !config.data.config.membership.enabled && { text: 'Member accounts are closed: visitors can’t sign up or join a plan on the site yet.', to: '/admin/site/members', action: 'Members & payments' },
   ].filter(Boolean) as Array<{ text: string; to: string; action: string }>;
 
   return (

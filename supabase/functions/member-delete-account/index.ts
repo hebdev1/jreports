@@ -43,6 +43,16 @@ Deno.serve(async (req) => {
   if (teamError) return reply(502, { error: 'check_failed' });
   if (team) return reply(403, { error: 'team_member' });
 
+  // A monthly plan or gift still running must be cancelled first.
+  const { count: running, error: runningError } = await admin
+    .from('support_pledges')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('frequency', 'monthly')
+    .eq('status', 'paid');
+  if (runningError) return reply(502, { error: 'check_failed' });
+  if ((running ?? 0) > 0) return reply(409, { error: 'active_membership' });
+
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
   if (deleteError) return reply(502, { error: 'delete_failed' });
   return reply(200, { ok: true });

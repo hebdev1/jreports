@@ -199,7 +199,7 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const MAX_PLEDGE_CENTS = 100_000_00;
 
 export interface PledgeInput {
-  kind: 'donation' | 'vip';
+  kind: 'donation' | 'supporter' | 'vip';
   frequency: 'monthly' | 'once';
   amountCents: number;
   coverFees: boolean;
@@ -217,7 +217,7 @@ export function validatePledge(f: PledgeInput): Errors<PledgeInput> {
   if (!PAYMENT_METHODS.includes(f.method)) e.method = 'Choose a payment method.';
   text(e, 'fullName', f.fullName, 'your full name', LIMITS.name, f.kind === 'vip');
   email(e, 'email', f.email);
-  if (f.kind === 'vip' && !f.agreed) e.agreed = 'Agree to the monthly billing terms to continue.';
+  if (f.kind !== 'donation' && !f.agreed) e.agreed = 'Agree to the monthly billing terms to continue.';
   return e as Errors<PledgeInput>;
 }
 

@@ -91,6 +91,7 @@ export function RequireMember({ children }: Readonly<{ children: (user: MemberUs
 
 const NAV: Array<[string, string]> = [
   ['/account', 'Overview'],
+  ['/account/membership', 'Membership'],
   ['/account/profile', 'Profile & settings'],
 ];
 

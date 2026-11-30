@@ -47,10 +47,12 @@ export function useSaveConfig<K extends ConfigKey>(key: K) {
 // --------------------------------------------------------------- dashboard
 
 export interface Dashboard {
-  period: { booking: number; guest: number; pledges: number; pledged_cents: number; newsletter: number; releases: number | null };
-  pending: { booking_new: number; guest_new: number; pledges_unpaid: number; vip_unpaid: number; donations_unpaid: number; drafts_pending: number };
+  period: { booking: number; guest: number; pledges: number; pledged_cents: number; newsletter: number; releases: number | null; members?: number };
+  pending: { booking_new: number; guest_new: number; pledges_unpaid: number; vip_unpaid: number; memberships_attention?: number; donations_unpaid: number; drafts_pending: number };
   content: Record<ContentEntity, { published: number; draft: number; archived: number }>;
   subscribers: number;
+  /** Member accounts that aren't team accounts. */
+  members?: number;
   episodes_without_media: number;
   media: number;
 }
@@ -71,7 +73,8 @@ export interface ListParams {
   pageSize: number;
   search?: string;
   searchColumns?: string[];
-  filters?: Record<string, string | undefined>;
+  /** A string matches exactly; a list matches any of its values. */
+  filters?: Record<string, string | readonly string[] | undefined>;
   sort: { column: string; ascending: boolean };
 }
 
@@ -87,7 +90,10 @@ export function pgrstLike(s: string): string {
 
 export async function fetchList<T>(p: ListParams): Promise<{ rows: T[]; count: number }> {
   let q = sb.from(p.table).select(p.select, { count: 'exact' });
-  for (const [k, v] of Object.entries(p.filters ?? {})) if (v) q = q.eq(k, v);
+  for (const [k, v] of Object.entries(p.filters ?? {})) {
+    if (typeof v === 'string' && v) q = q.eq(k, v);
+    else if (Array.isArray(v) && v.length) q = q.in(k, v as string[]);
+  }
   const term = p.search?.trim();
   if (term && p.searchColumns?.length) q = q.or(p.searchColumns.map((c) => `${c}.ilike.${pgrstLike(term)}`).join(','));
   q = q.order(p.sort.column, { ascending: p.sort.ascending, nullsFirst: false });

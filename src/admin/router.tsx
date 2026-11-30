@@ -11,8 +11,9 @@ import { InboxPage } from './routes/inbox';
 import { MediaPage } from './routes/media';
 import { NotFoundPage } from './routes/not-found';
 import { OverviewPage } from './routes/overview';
-import { PledgePage, PledgeRedirect, SupportersPage } from './routes/supporters';
-import { AboutSettingsPage, BrandSettingsPage, HeaderSettingsPage, HomeSettingsPage, WatchSettingsPage } from './routes/site';
+import { MemberPage, MembersPage } from './routes/members';
+import { PledgePage, PledgeRedirect, SupportersPage, VipRedirect } from './routes/supporters';
+import { AboutSettingsPage, BrandSettingsPage, HeaderSettingsPage, HomeSettingsPage, MembersSettingsPage, WatchSettingsPage } from './routes/site';
 import { TeamPage } from './routes/team';
 
 function Root() {
@@ -62,11 +63,22 @@ export const adminRoutes: RouteObject[] = [
             ],
           },
           {
-            path: 'vip',
-            handle: { crumb: 'VIP Club' },
+            path: 'memberships',
+            handle: { crumb: 'Memberships' },
             children: [
-              { index: true, element: <SupportersPage kind="vip" /> },
-              { path: ':id', element: <PledgePage kind="vip" /> },
+              { index: true, element: <SupportersPage kind="membership" /> },
+              { path: ':id', element: <PledgePage kind="membership" /> },
+            ],
+          },
+          // The VIP Club tab became Memberships (Supporter + VIP).
+          { path: 'vip', element: <VipRedirect /> },
+          { path: 'vip/:id', element: <VipRedirect /> },
+          {
+            path: 'members',
+            handle: { crumb: 'Members' },
+            children: [
+              { index: true, element: <MembersPage /> },
+              { path: ':id', element: <MemberPage /> },
             ],
           },
           {
@@ -87,6 +99,7 @@ export const adminRoutes: RouteObject[] = [
               { path: 'watch', handle: { crumb: 'Watch & podcast' }, element: <WatchSettingsPage /> },
               { path: 'about', handle: { crumb: 'About page' }, element: <AboutSettingsPage /> },
               { path: 'brand', handle: { crumb: 'Brand & SEO' }, element: <BrandSettingsPage /> },
+              { path: 'members', handle: { crumb: 'Members & payments' }, element: <MembersSettingsPage /> },
             ],
           },
           { path: 'team', handle: { crumb: 'Team' }, element: <TeamPage /> },

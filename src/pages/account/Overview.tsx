@@ -1,42 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router';
+﻿import { Link, Navigate, useSearchParams } from 'react-router';
 import { EYEBROW, LoadError, Skeleton } from '../../components/ui';
 import { useConfig } from '../../lib/content';
-import type { MemberClient } from '../../lib/member/client';
 import { safeNext, useMember, type MemberUser } from '../../lib/member/session';
 import { sx } from '../../lib/sx';
 import { useTitle } from '../../lib/useTitle';
+import { dayOf } from '../../lib/format';
+import { rowState, tierOf, TIER_NAMES } from '../../lib/plans';
+import { useMemberProfile, useMembership } from './data';
 import { AccountShell, ClientUnavailable, Notice, Panel, RequireMember, TextLink, useMemberClient, useNoIndex } from './ui';
-
-export interface MemberProfile {
-  member_no: string;
-  display_name: string;
-  credit_name: string;
-  show_in_credits: boolean;
-  created_at: string;
-}
-
-/** The signed-in member's profile (created on the spot if it was missing). */
-export function useMemberProfile(client: MemberClient | null | 'error') {
-  const [state, setState] = useState<{ status: 'loading' } | { status: 'error' } | { status: 'ready'; profile: MemberProfile }>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (!client || client === 'error') return;
-    let alive = true;
-    setState({ status: 'loading' });
-    client
-      .rpc('member_profile')
-      .then(({ data, error }) => {
-        if (!alive) return;
-        const row = Array.isArray(data) ? (data[0] as MemberProfile | undefined) : undefined;
-        setState(error || !row ? { status: 'error' } : { status: 'ready', profile: row });
-      });
-    return () => {
-      alive = false;
-    };
-  }, [client, attempt]);
-  return { ...state, retry: () => setAttempt((n) => n + 1), set: (profile: MemberProfile) => setState({ status: 'ready', profile }) };
-}
 
 export default function Overview() {
   useTitle('Your account');
@@ -52,8 +23,15 @@ export default function Overview() {
 function OverviewBody({ user, welcome, passwordChanged }: Readonly<{ user: MemberUser; welcome: boolean; passwordChanged: boolean }>) {
   const client = useMemberClient();
   const profile = useMemberProfile(client);
+  const membership = useMembership(client);
   const { cfg } = useConfig();
   const name = profile.status === 'ready' ? profile.profile.display_name || user.displayName : user.displayName;
+  const rows = membership.status === 'ready' ? membership.rows : [];
+  const tier = tierOf(rows);
+  const plan = TIER_NAMES[tier];
+  // The plan that gives the current level, for its end date.
+  const current = rows.filter((r) => r.kind === (tier === 2 ? 'vip' : 'supporter') && (rowState(r) === 'active' || rowState(r) === 'ending'))[0];
+  const attention = rows.some((r) => r.kind !== 'donation' && (rowState(r) === 'pending' || rowState(r) === 'renewal_due'));
 
   return (
     <AccountShell title={name ? `Welcome, ${name.split(' ')[0]}` : 'Your account'}>
@@ -62,16 +40,21 @@ function OverviewBody({ user, welcome, passwordChanged }: Readonly<{ user: Membe
         {passwordChanged && <Notice tone="success">Your new password is saved. Any other devices were signed out.</Notice>}
         {client === 'error' && <ClientUnavailable />}
         <div style={sx('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;align-items:start')}>
-          <MemberCard name={name} memberNo={profile.status === 'ready' ? profile.profile.member_no : null} plan="Free" />
-          <Panel title="Your plan" id="plan-title" description="You have a free account.">
-            {cfg.membership.enabled ? (
+          <MemberCard name={name} memberNo={profile.status === 'ready' ? profile.profile.member_no : null} plan={plan} />
+          <Panel
+            title="Your plan"
+            id="plan-title"
+            description={tier === 0 ? 'You have a free account.' : current?.paid_through ? `${plan}, ${rowState(current) === 'ending' ? 'cancelled, active' : 'paid'} through ${dayOf(current.paid_through)}.` : `${plan}.`}
+          >
+            {membership.status === 'error' && <LoadError message="We couldn’t load your plan." onRetry={membership.reload} />}
+            {attention && <Notice tone="warning">A payment is waiting. The Membership page shows how to pay.</Notice>}
+            {tier === 0 && cfg.membership.enabled && (
               <p style={sx('margin:0;font-size:15px;line-height:1.6;color:#4A5578')}>
-                Become a Supporter to read and watch without sponsor messages, or join the VIP Club for early access, live sessions with James and exclusive content.{' '}
-                <TextLink to="/vip">Compare plans</TextLink>
+                Become a Supporter to read and watch without sponsor messages, or join the VIP Club for early access, live sessions with James and exclusive content.
               </p>
-            ) : (
-              <p style={sx('margin:0;font-size:15px;line-height:1.6;color:#4A5578')}>Paid plans will appear here when they open.</p>
             )}
+            {tier === 0 && !cfg.membership.enabled && <p style={sx('margin:0;font-size:15px;line-height:1.6;color:#4A5578')}>Paid plans will appear here when they open.</p>}
+            <TextLink to="/account/membership">{tier === 0 ? 'See the plans' : 'Manage your membership'}</TextLink>
           </Panel>
         </div>
         {profile.status === 'error' && <LoadError message="We couldn’t load your profile." onRetry={profile.retry} />}

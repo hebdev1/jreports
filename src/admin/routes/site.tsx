@@ -457,6 +457,55 @@ function NavFields({ form, disabled }: Readonly<{ form: UseFormReturn<z.infer<ty
   );
 }
 
+const membershipSchema = z.object({ enabled: z.boolean() });
+const paymentsSchema = z.object({
+  cashapp: z.string().trim().max(31).refine((v) => v === '' || /^\$[A-Za-z0-9_-]{1,30}$/.test(v), 'A $cashtag, like $JamesReports.'),
+  zelle: z.string().trim().max(120),
+  paypal: z.string().trim().max(500).refine((v) => v === '' || /^https:\/\/(www\.)?(paypal\.me|paypal\.com)\/\S+$/.test(v), 'A paypal.me or paypal.com link.'),
+  note: z.string().trim().max(300),
+});
+
+export function MembersSettingsPage() {
+  return (
+    <SettingsPage title="Members & payments" description="Member accounts on the website, and where members send payments that aren’t made by card.">
+      <ConfigForm
+        configKey="membership"
+        title="Member accounts"
+        description={
+          <>
+            While this is off, nobody sees “Sign in”, plans or member pages on the site (the pages still work for testing). Before turning it on, finish the setup in the admin guide: email delivery (SMTP), sign-up settings and the redirect addresses. Without email delivery, new members never receive their confirmation link.
+          </>
+        }
+        schema={membershipSchema}
+        toForm={(v) => v}
+        fromForm={(f) => ({ enabled: f.enabled })}
+        viewOnSite="/account/sign-up"
+      >
+        {(form, disabled) => <SwitchField control={form.control} name="enabled" label="Open member accounts and plans on the website" disabled={disabled} />}
+      </ConfigForm>
+      <ConfigForm
+        configKey="payments"
+        title="Manual payment details"
+        description="Shown to members whose plan or monthly gift is paid by Cash App, Zelle or PayPal, with the amount and their reference. Leave a method empty and members are told the team will email them instead."
+        schema={paymentsSchema}
+        toForm={(v) => v}
+        fromForm={(f) => ({ cashapp: f.cashapp.trim(), zelle: f.zelle.trim(), paypal: f.paypal.trim(), note: f.note.trim() })}
+      >
+        {(form, disabled) => (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField control={form.control} name="cashapp" label="Cash App $cashtag" placeholder="$JamesReports" disabled={disabled} />
+              <TextField control={form.control} name="zelle" label="Zelle (email or phone)" max={120} disabled={disabled} />
+            </div>
+            <TextField control={form.control} name="paypal" label="PayPal link" placeholder="https://paypal.me/…" disabled={disabled} />
+            <TextAreaField control={form.control} name="note" label="Note for members" max={300} disabled={disabled} description="Optional, e.g. “Put your reference in the payment note.”" />
+          </>
+        )}
+      </ConfigForm>
+    </SettingsPage>
+  );
+}
+
 export function HeaderSettingsPage() {
   return (
     <SettingsPage title="Header & footer" description="Navigation links, the announcement bar, social links and footer details.">

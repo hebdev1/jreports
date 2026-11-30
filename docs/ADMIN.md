@@ -157,28 +157,32 @@ The site only displays the formatting above. Anything else pasted in (scripts, u
 - Admins can **Export CSV** of the current filter (up to 5,000 rows). Formulas are neutralised, so the file is safe to open in Excel.
 - Delete a submission only for spam or when the sender asks.
 
-### VIP Club and Donations
+### Members, Memberships and Donations
 
-**Supporters → VIP Club** lists sign-ups from the VIP Club page ($45.99 a month). **Supporters → Donations** lists gifts from the Support page, one-time or monthly. The badge on each tab counts pledges awaiting payment.
+**Members & supporters → Members** lists the accounts created on the website (`/account`), with their plan (Free, Supporter or VIP), when their paid time ends, and when they last signed in. Open one to see their memberships and gifts. Members change their own name, email and password; deleting an account is theirs to do.
 
-**They are pledges, not payments.** No money is collected on the site. A pledge is marked *Paid* by the team once the money has actually arrived.
+**Members & supporters → Memberships** lists the two paid plans: **Supporter** ($5 a month: no sponsor messages on the site) and **VIP Club** ($45.99 a month). **Donations** lists gifts from the Support page, one-time or monthly. The badges count what needs the team: memberships awaiting a first payment or due for renewal, and donations awaiting payment.
+
+**Payments are recorded one by one.** Until card payments are connected, money arrives by Cash App, Zelle or PayPal (or a card link the team sends), and an admin records each payment when it arrives:
+
+- **Record a month’s payment** adds one month of access. The month starts where the paid time ends, or today if it has run out. The membership shows **Paid through** that date.
+- A membership is **Active** while its paid time lasts, **Renewal due** once it has run out, **Cancelled, still active** after cancelling until the end of the paid time, then **Cancelled**.
+- **Void** a payment recorded by mistake (with a reason). It takes back the time it added.
+- **Cancel** stops renewal: no more payments are expected, and the member keeps access until the end of what was paid. **Reopen** undoes it.
+- Members see the same thing in their account (Membership page): their plan, how to pay with the reference, their payment history, and a button to cancel.
+
+Where members send manual payments is set in **Site → Members & payments** (Cash App $cashtag, Zelle email or phone, PayPal link, and a note). A method left empty tells the member the team will email them.
 
 **Each tab shows:**
-- **Figures for the chosen period** (7 days to all time):
-  - VIP Club: active members and their monthly total, memberships awaiting payment, new sign-ups, memberships marked paid, cancellations.
+- **Figures for the chosen period** (7 days to all time), all from recorded payments:
+  - Memberships: active members and their monthly total, awaiting a first payment, renewal due, new sign-ups, payments recorded.
   - Donations: received, pledged, awaiting payment, monthly donors and their monthly total, one-time gifts paid.
-- **Preferred payment methods**, plus monthly tiers for donations.
-- **The list:** filter by status, method or frequency, and search by name, email or reference. Admins can **Export CSV** of what's shown.
+- **Preferred payment methods**, plus the split between plans for memberships.
+- **The list:** filter by status, plan or frequency, and method, and search by name, email or reference. Admins can **Export CSV** of what's shown.
 
-**Opening a row gives the detailed page:**
-- **The pledge:** amount, the 3% fee if covered, total, tier, preferred method, when it was received and when it was marked paid ("Member since" for VIP).
-- **Status:** **Mark as paid**, **Cancel** or **Reopen**. Each asks for confirmation. Admins and owners only.
-- **Email [name]:** opens your mail app with a ready message that includes the reference and, for unpaid pledges, a spot for payment details.
-- **Team notes:** saved with the pledge, never shown to the supporter.
-- **Supporter:** their email, what they have paid so far, and their other pledges.
-- **Activity:** who changed the status or notes, and when (admins and owners).
+**Opening a row gives the detailed page:** the plan or gift, **Paid through**, the **Payments** list, **Record payment / Cancel / Reopen** (admins and owners), **Email [name]** (a ready message with the reference, and payment details to fill in when one is due), team notes (never shown to the supporter), a link to the member's account, and the activity log.
 
-The old link `/admin/inbox/pledges` now opens Donations.
+The old links `/admin/vip` and `/admin/inbox/pledges` open Memberships and Donations.
 
 ### Site settings (admins)
 

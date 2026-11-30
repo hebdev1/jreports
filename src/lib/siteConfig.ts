@@ -65,6 +65,8 @@ export interface SiteConfig {
   images: Partial<Record<ImageSlot, string | null>>;
   /** Accounts and paid plans are advertised on the site only once this is on. */
   membership: { enabled: boolean };
+  /** Where members send manual payments (shown in their account). Empty = not offered. */
+  payments: { cashapp: string; zelle: string; paypal: string; note: string };
 }
 export type ConfigKey = keyof SiteConfig;
 
@@ -159,6 +161,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
   },
   images: {},
   membership: { enabled: false },
+  payments: { cashapp: '', zelle: '', paypal: '', note: '' },
 };
 
 /** Merges stored documents over the defaults, key by key. */

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Chip, ChipGroup, EYEBROW, Field, FormAlert, Honeypot, Spinner, focusFirstError } from '../components/ui';
 import { submitPledge } from '../lib/api';
+import { useConfig } from '../lib/content';
+import { useMember } from '../lib/member/session';
 import { money, withFees } from '../lib/format';
 import { sx } from '../lib/sx';
 import { tile } from '../lib/theme';
@@ -9,10 +11,12 @@ import { useSubmit } from '../lib/useSubmit';
 import { useTitle } from '../lib/useTitle';
 import { hasErrors, MAX_PLEDGE_CENTS, validatePledge, type Errors, type PaymentMethod, type PledgeInput } from '../lib/validation';
 
-const TIERS = [
-  { name: 'Supporter', price: '$5/mo', v: 5, perks: 'Ad-free audio feed and the weekly briefing.' },
-  { name: 'Insider', price: '$15/mo', v: 15, perks: 'Early access to premieres, monthly live Q&A with James, full transcripts.' },
-  { name: 'Patron', price: '$50/mo', v: 50, perks: 'Everything in Insider, your name in episode credits, and an annual call with the newsroom.' },
+// Gifts carry no perks: the plans (Supporter, VIP) are sold on the VIP Club
+// page and in the member's account, where their benefits are delivered.
+const USES = [
+  ['Field reporting', 'Travel to Haiti and across South Florida to cover the stories where they happen.'],
+  ['Four languages', 'Interviews and reports in English, Français, Kreyòl and Español.'],
+  ['Production', 'Cameras, editing and the people who put each episode together.'],
 ];
 const AMOUNTS = [5, 15, 25, 50, 100, 250];
 const METHODS: PaymentMethod[] = ['Card', 'PayPal', 'Cash App', 'Zelle'];
@@ -27,7 +31,9 @@ export default function Support() {
   useTitle('Support');
   const [params] = useSearchParams();
   const initial = Number(params.get('amount'));
-  const [tier, setTier] = useState<string | null>('Insider');
+  const { cfg } = useConfig();
+  const member = useMember();
+  const accountEmail = member.status === 'signed_in' ? member.user.email : null;
   const [freq, setFreq] = useState<'monthly' | 'once'>('monthly');
   const [amount, setAmount] = useState(() => (Number.isInteger(initial) && initial > 0 ? (AMOUNTS.includes(initial) ? initial : 0) : 25));
   const [custom, setCustom] = useState(() => (Number.isInteger(initial) && initial > 0 && !AMOUNTS.includes(initial) ? String(initial) : ''));
@@ -49,7 +55,8 @@ export default function Support() {
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const input: PledgeInput = { kind: 'donation', frequency: freq, amountCents: cents, coverFees, method, tier: freq === 'monthly' ? tier : null, fullName: '', email, agreed: true };
+    // A signed-in member's gift goes to their account (the database uses its confirmed email).
+    const input: PledgeInput = { kind: 'donation', frequency: freq, amountCents: cents, coverFees, method, tier: null, fullName: '', email: accountEmail ?? email, agreed: true };
     const errs = validatePledge(input);
     setErrors(errs);
     if (hasErrors(errs)) {
@@ -67,30 +74,20 @@ export default function Support() {
           Keep the reporting independent.
         </h1>
         <p style={sx("margin:0;font-family:'Lora',serif;font-size:19px;line-height:1.6;color:#4A5578")}>Every dollar goes to field reporting, travel, four-language translation and production. James Reports carries no corporate owners.</p>
-        <div role="group" aria-label="Membership tiers" style={sx('display:flex;flex-direction:column;gap:12px')}>
-          {TIERS.map((t) => {
-            const on = tier === t.name && freq === 'monthly' && !custom && amount === t.v;
-            return (
-              <button
-                key={t.name}
-                type="button"
-                aria-pressed={on}
-                onClick={() => {
-                  setTier(t.name);
-                  setAmount(t.v);
-                  setCustom('');
-                  setFreq('monthly');
-                }}
-                className="press"
-                style={{ ...sx('text-align:left;display:grid;grid-template-columns:1fr auto;gap:8px 20px;padding:22px 24px;border-radius:12px;cursor:pointer;color:#0B1F5C'), background: on ? '#FDECEF' : '#FFFFFF', border: `1px solid ${on ? '#D21034' : '#E4E8F2'}` }}
-              >
-                <span style={sx("font-family:'Playfair Display',serif;font-size:22px;font-weight:700")}>{t.name}</span>
-                <span style={sx("font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:#D21034")}>{t.price}</span>
-                <span style={sx('grid-column:1 / -1;font-size:14px;line-height:1.5;color:#4A5578')}>{t.perks}</span>
-              </button>
-            );
-          })}
-        </div>
+        <ul style={sx('list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px')}>
+          {USES.map(([t, d]) => (
+            <li key={t} style={sx('background:#FFFFFF;border:1px solid #E4E8F2;border-radius:12px;padding:20px 24px;display:flex;flex-direction:column;gap:6px')}>
+              <span style={sx("font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:#0B1F5C")}>{t}</span>
+              <span style={sx('font-size:14px;line-height:1.5;color:#4A5578')}>{d}</span>
+            </li>
+          ))}
+        </ul>
+        <p style={sx('margin:0;font-size:15px;line-height:1.6;color:#4A5578')}>
+          Want something back for your support? {cfg.membership.enabled ? 'Supporter and VIP plans' : 'The VIP Club'} come with member benefits.{' '}
+          <Link to="/vip" style={sx('color:#0B1F5C;font-weight:600;text-decoration:underline;text-underline-offset:3px')}>
+            See the plans
+          </Link>
+        </p>
       </div>
       <div className="card-pad" style={sx('background:#FFFFFF;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,0.11);padding:36px;display:flex;flex-direction:column;gap:22px;position:sticky;top:100px')}>
         {submit.done ? (
@@ -128,7 +125,6 @@ export default function Support() {
                   onClick={() => {
                     setAmount(v);
                     setCustom('');
-                    setTier(TIERS.find((t) => t.v === v)?.name ?? null);
                   }}
                   css="padding:16px 0;border-radius:8px;font-size:17px;font-weight:600"
                   look={tile}
@@ -149,7 +145,6 @@ export default function Support() {
                   onChange={(e) => {
                     const v = e.target.value.replace(/[^0-9]/g, '').slice(0, 6);
                     setCustom(v);
-                    setTier(null);
                   }}
                   placeholder="Other amount"
                   inputMode="numeric"
@@ -166,7 +161,13 @@ export default function Support() {
                 </Chip>
               ))}
             </ChipGroup>
-            <Field hideLabel label="Email for receipt" type="email" placeholder="Email for receipt" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
+            {accountEmail ? (
+              <p style={sx('margin:0;font-size:14px;color:#4A5578')}>
+                Receipts go to <b style={{ color: '#0B1F5C' }}>{accountEmail}</b>, and the gift appears in your account.
+              </p>
+            ) : (
+              <Field hideLabel label="Email for receipt" type="email" placeholder="Email for receipt" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
+            )}
             <label style={sx('display:flex;gap:10px;align-items:center;font-size:14px;color:#4A5578;cursor:pointer')}>
               <input type="checkbox" checked={coverFees} onChange={() => setCoverFees(!coverFees)} style={sx('accent-color:#D21034;width:18px;height:18px;flex-shrink:0')} />
               Cover processing fees so 100% reaches James
@@ -184,7 +185,9 @@ export default function Support() {
                 'Choose an amount'
               )}
             </button>
-            <p style={sx('margin:0;font-size:12px;line-height:1.5;color:#6B6B6B;text-align:center')}>No payment is taken on this page. Cancel a monthly gift anytime.</p>
+            <p style={sx('margin:0;font-size:12px;line-height:1.5;color:#6B6B6B;text-align:center')}>
+              No payment is taken on this page. Stop a monthly gift anytime{accountEmail ? ' from your account' : ' by telling the team'}.
+            </p>
           </form>
         )}
       </div>

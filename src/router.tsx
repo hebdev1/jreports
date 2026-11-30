@@ -31,6 +31,7 @@ export const routes: RouteObject[] = [
       { path: 'release', ...page(() => import('./pages/Release')) },
       { path: 'account', ...page(() => import('./pages/account/Overview')) },
       { path: 'account/profile', ...page(() => import('./pages/account/Profile')) },
+      { path: 'account/membership', ...page(() => import('./pages/account/Membership')) },
       { path: 'account/sign-in', ...page(() => import('./pages/account/Auth'), 'SignIn') },
       { path: 'account/sign-up', ...page(() => import('./pages/account/Auth'), 'SignUp') },
       { path: 'account/forgot-password', ...page(() => import('./pages/account/Auth'), 'ForgotPassword') },

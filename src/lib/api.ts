@@ -46,6 +46,8 @@ export function toApiError(err: unknown): ApiError {
   if (e.name === 'AbortError' || e.name === 'TimeoutError' || /abort|timed? ?out/i.test(msg)) return new ApiError('timeout', MESSAGES.timeout);
   if (/failed to fetch|networkerror|load failed|fetch failed/i.test(msg)) return new ApiError('network', MESSAGES.network);
   if (msg.startsWith('rate_limited')) return new ApiError('rate_limited', MESSAGES.rate_limited);
+  if (msg.startsWith('required:account')) return new ApiError('validation', 'Sign in to your James Reports account to join. Creating one is free.', 'account');
+  if (msg.startsWith('duplicate:plan')) return new ApiError('validation', 'You already have this plan. Your account page shows its status and how to pay.', 'plan');
   const m = /^(required|invalid|too_long):([a-z_]+)/.exec(msg);
   if (m) {
     const [, kind, field] = m;

@@ -6,7 +6,7 @@ import type { MemberUser } from '../../lib/member/session';
 import { sx } from '../../lib/sx';
 import { useTitle } from '../../lib/useTitle';
 import { memberAuthMessage, PASSWORD_MIN, validateEmail, validatePassword } from './messages';
-import { useMemberProfile, type MemberProfile } from './Overview';
+import { useMemberProfile, type MemberProfile } from './data';
 import { AccountShell, Button, ClientUnavailable, Notice, Panel, RequireMember, useMemberClient, useNoIndex } from './ui';
 
 export default function Profile() {

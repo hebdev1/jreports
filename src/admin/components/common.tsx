@@ -127,6 +127,9 @@ const STATUS_STYLES: Record<string, string> = {
   subscribed: 'border-transparent bg-success-soft text-success',
   unsubscribed: 'border-transparent bg-muted text-muted-foreground',
   changes: 'border-transparent bg-info-soft text-info',
+  active: 'border-transparent bg-success-soft text-success',
+  renewal_due: 'border-transparent bg-warning-soft text-warning',
+  ending: 'border-transparent bg-info-soft text-info',
 };
 
 export const STATUS_LABELS: Record<string, string> = {
@@ -146,6 +149,9 @@ export const STATUS_LABELS: Record<string, string> = {
   subscribed: 'Subscribed',
   unsubscribed: 'Unsubscribed',
   changes: 'Unpublished changes',
+  active: 'Active',
+  renewal_due: 'Renewal due',
+  ending: 'Cancelled, still active',
 };
 
 export function StatusBadge({ status, className }: Readonly<{ status: string; className?: string }>) {

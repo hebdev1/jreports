@@ -4,6 +4,7 @@ import { MediaImg } from '../components/Img';
 import { Chip, ChipGroup, EYEBROW, Field, FlagBar, FormAlert, Honeypot, Spinner, focusFirstError } from '../components/ui';
 import { submitPledge } from '../lib/api';
 import { useConfig } from '../lib/content';
+import { useMember } from '../lib/member/session';
 import { sx } from '../lib/sx';
 import { tile } from '../lib/theme';
 import { useSubmit } from '../lib/useSubmit';
@@ -12,35 +13,48 @@ import { hasErrors, PAYMENT_METHODS, validatePledge, type Errors, type PaymentMe
 
 export const VIP_PRICE_CENTS = 4599;
 
+// Only what a VIP member actually gets on jamesreports.com and in their
+// account. YouTube's own ads, a private audio feed and transcripts aren't
+// promised: the site can't deliver them.
 const BENEFITS: Array<[string, string]> = [
-  ['Early access to every episode', 'Watch and listen to new interviews 48 hours before they go public on YouTube and the site.'],
-  ['VIP seat at podcast premieres', 'Join each premiere live with James in a members-only room, with your questions answered on air.'],
+  ['Early access on the site', 'Watch new episodes on jamesreports.com up to 48 hours before they’re public.'],
+  ['A seat at podcast premieres', 'A members-only link in your account to join each premiere live with James, with your questions answered on air.'],
   ['Monthly live Q&A with James', 'A private video session every month to ask about the stories, the guests and what comes next.'],
-  ['Ad-free, everywhere', 'Every episode, report and TV channel on the site without sponsor messages or interruptions.'],
-  ['Exclusive VIP content', 'Extended cuts, unreleased interview segments, behind-the-scenes footage and reporter’s notes.'],
-  ['Priority event invitations', 'First invitations and reserved seating at galas, live tapings and events James hosts.'],
-  ['The VIP briefing', 'A members-only weekly letter from James in English, Français, Kreyòl or Español.'],
-  ['Your name in the credits', 'VIP members are thanked by name in the credits of the episodes they help fund.'],
+  ['No sponsor messages on the site', 'Read and watch on jamesreports.com without sponsor messages.'],
+  ['Exclusive VIP content', 'Members-only episodes, extended cuts and reports, on the site.'],
+  ['Priority event invitations', 'First invitations to galas, live tapings and events James hosts.'],
+  ['The VIP briefing', 'A members-only letter from James, published in your account.'],
+  ['Your name in the credits', 'Choose to be thanked by name on the episodes you help fund.'],
 ];
 
-const COMPARE: Array<[string, string, string, string]> = [
+type Mark = '✓' | '—';
+const COMPARE: Array<[string, Mark, Mark, Mark]> = [
   ['Episodes, reports and James Reports TV', '✓', '✓', '✓'],
-  ['Weekly briefing', '✓', '✓', '✓'],
-  ['Ad-free audio and video', '—', '✓', '✓'],
-  ['48-hour early access', '—', '—', '✓'],
-  ['VIP seat at podcast premieres', '—', '—', '✓'],
-  ['Monthly live Q&A with James', '—', '—', '✓'],
+  ['The weekly briefing by email', '✓', '✓', '✓'],
+  ['No sponsor messages on the site', '—', '✓', '✓'],
+  ['Early access on the site', '—', '—', '✓'],
+  ['Premieres and the monthly live Q&A', '—', '—', '✓'],
   ['Exclusive content and extended cuts', '—', '—', '✓'],
   ['Priority event invitations', '—', '—', '✓'],
   ['Name in episode credits', '—', '—', '✓'],
 ];
 
-const FAQ: Array<[string, string]> = [
-  ['When do I get early access?', 'New episodes unlock for VIP members 48 hours before the public release, on the site and in the members-only audio feed.'],
-  ['How do premieres work?', 'Each Thursday premiere opens a members-only room 15 minutes early. James takes VIP questions live during the show.'],
-  ['Can I cancel anytime?', 'Yes. Contact the team to cancel. You keep VIP access until the end of the month you paid for.'],
-  ['Is my membership tax-deductible?', 'No. James Reports is an independent media company, so memberships are not charitable donations.'],
-];
+function faq(accounts: boolean): Array<[string, string]> {
+  const tax: [string, string] = ['Is my membership tax-deductible?', 'No. James Reports is an independent media company, so memberships are not charitable donations.'];
+  if (!accounts) {
+    return [
+      ['What happens after I sign up?', 'James’s team emails you to set up your monthly payment. Your VIP benefits start once the first payment is confirmed.'],
+      ['Can I cancel anytime?', 'Yes. Contact the team to cancel. You keep VIP access until the end of the month you paid for.'],
+      tax,
+    ];
+  }
+  return [
+    ['When do I get early access?', 'New episodes unlock on jamesreports.com for VIP members up to 48 hours before the public release. Sign in to your account to watch them.'],
+    ['How do premieres work?', 'Before each premiere, the members-only link appears in your account under Live. James takes VIP questions live during the show.'],
+    ['Can I cancel anytime?', 'Yes, from your account. You keep VIP access until the end of the month you paid for.'],
+    tax,
+  ];
+}
 
 /** What happens next for each payment method. No payment is taken on the site. */
 export const METHOD_NOTES: Record<PaymentMethod, string> = {
@@ -60,7 +74,8 @@ function renewDate() {
 
 export default function Vip() {
   useTitle('VIP Club');
-  const { slot } = useConfig();
+  const { slot, cfg } = useConfig();
+  const accounts = cfg.membership.enabled;
   const [name, setName] = useState('');
   const [reference, setReference] = useState<string | null>(null);
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -75,7 +90,7 @@ export default function Vip() {
               VIP <span style={{ color: '#FF8A9B' }}>Club</span>
             </h1>
             <p style={sx("margin:0;font-family:'Lora',serif;font-size:20px;line-height:1.55;color:#C3CCE6;max-width:540px")}>
-              Early access to every episode, a seat at each podcast premiere and a direct line to James. Your membership funds the reporting.
+              Early access to new episodes on the site, a seat at each podcast premiere and a live Q&amp;A with James every month. Your membership funds the reporting.
             </p>
             <div style={sx('display:flex;align-items:baseline;gap:10px;flex-wrap:wrap')}>
               <span style={sx("font-family:'Oswald',sans-serif;font-size:64px;font-weight:700;line-height:1")}>$45.99</span>
@@ -142,7 +157,7 @@ export default function Vip() {
         <div className="wrap" style={sx('max-width:1100px;margin:0 auto;padding:80px 32px')}>
           <div style={sx(EYEBROW + ';color:#D21034;margin-bottom:10px')}>Compare</div>
           <h2 id="cmp-title" style={sx("margin:0 0 32px;font-family:'Playfair Display',serif;font-size:clamp(30px,3.4vw,44px);font-weight:700;letter-spacing:-0.02em;line-height:1.1")}>
-            Free, Supporter or VIP
+            {accounts ? 'Free, Supporter or VIP' : 'Free or VIP'}
           </h2>
           {/* position:relative keeps the cells' sr-only labels inside the scroller instead of widening the page */}
           <div style={{ overflowX: 'auto', position: 'relative' }} tabIndex={0} role="region" aria-labelledby="cmp-title">
@@ -150,14 +165,15 @@ export default function Vip() {
               <colgroup>
                 <col style={{ width: '40%' }} />
                 <col />
-                <col />
+                {accounts && <col />}
                 <col />
               </colgroup>
               <thead>
                 <tr>
                   <th scope="col" style={sx(EYEBROW + ';padding:16px 12px 16px 0;color:#6B6B6B;text-align:left')}>Benefit</th>
                   <th scope="col" style={sx(EYEBROW + ';padding:16px 12px;text-align:center;color:#6B6B6B')}>Free</th>
-                  <th scope="col" style={sx(EYEBROW + ';padding:16px 12px;text-align:center;color:#6B6B6B')}>Supporter</th>
+                  {/* The Supporter plan is sold only once member accounts are open. */}
+                  {accounts && <th scope="col" style={sx(EYEBROW + ';padding:16px 12px;text-align:center;color:#6B6B6B')}>Supporter</th>}
                   <th scope="col" style={sx(EYEBROW + ';padding:16px 12px;text-align:center;color:#FFFFFF;background:#D21034;border-radius:8px 8px 0 0')}>VIP</th>
                 </tr>
               </thead>
@@ -165,7 +181,7 @@ export default function Vip() {
                 {COMPARE.map(([label, free, sup, vip]) => (
                   <tr key={label}>
                     <th scope="row" style={sx('padding:16px 12px 16px 0;border-top:1px solid #E4E8F2;font-size:15px;color:#0B1F5C;text-align:left;font-weight:400')}>{label}</th>
-                    {[free, sup].map((v, i) => (
+                    {(accounts ? [free, sup] : [free]).map((v, i) => (
                       <td key={i} style={{ ...sx('padding:16px 12px;border-top:1px solid #E4E8F2;text-align:center;font-size:15px;font-weight:600'), color: v === '✓' ? '#0B1F5C' : '#B7C0D8' }}>
                         <span aria-hidden="true">{v}</span>
                         <span className="sr-only">{v === '✓' ? 'Included' : 'Not included'}</span>
@@ -180,7 +196,13 @@ export default function Vip() {
                 <tr>
                   <th scope="row" style={sx('padding:16px 12px 16px 0;border-top:2px solid #0B1F5C;font-size:15px;font-weight:700;color:#0B1F5C;text-align:left')}>Price</th>
                   <td style={sx('padding:16px 12px;border-top:2px solid #0B1F5C;text-align:center;font-size:15px;font-weight:600')}>$0</td>
-                  <td style={sx('padding:16px 12px;border-top:2px solid #0B1F5C;text-align:center;font-size:15px;font-weight:600')}>$5/mo</td>
+                  {accounts && (
+                    <td style={sx('padding:16px 12px;border-top:2px solid #0B1F5C;text-align:center;font-size:15px;font-weight:600')}>
+                      <Link to="/account/membership?plan=supporter" style={sx('color:#0B1F5C;text-decoration:underline;text-underline-offset:3px')}>
+                        $5/mo
+                      </Link>
+                    </td>
+                  )}
                   <td style={sx("padding:16px 12px;border-top:2px solid #0B1F5C;text-align:center;font-family:'Oswald',sans-serif;font-size:18px;font-weight:700;color:#FFFFFF;background:#D21034;border-radius:0 0 8px 8px")}>$45.99/mo</td>
                 </tr>
               </tbody>
@@ -210,21 +232,59 @@ export default function Vip() {
               <span>$45.99</span>
             </div>
           </div>
-          <Faq />
+          <Faq items={faq(accounts)} />
         </div>
-        <VipForm name={name} setName={setName} onJoined={setReference} />
+        {accounts ? <VipJoin /> : <VipForm name={name} setName={setName} onJoined={setReference} />}
       </section>
     </div>
   );
 }
 
-function Faq() {
+/**
+ * Joining once member accounts are open: a VIP plan belongs to an account,
+ * so visitors sign in (or create a free account) and join from their
+ * Membership page, which also shows how to pay.
+ */
+function VipJoin() {
+  const member = useMember();
+  const next = encodeURIComponent('/account/membership?plan=vip');
+  return (
+    <div className="card-pad" style={sx('background:#FFFFFF;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,0.11);padding:36px;display:flex;flex-direction:column;gap:18px')}>
+      <span style={sx(EYEBROW + ';color:#D21034')}>VIP Club · $45.99 a month</span>
+      <h3 style={sx("margin:0;font-family:'Playfair Display',serif;font-size:30px;font-weight:700;line-height:1.15;color:#0B1F5C")}>
+        {member.status === 'signed_in' ? 'Join from your account' : 'Join with your James Reports account'}
+      </h3>
+      <p style={sx('margin:0;font-size:16px;line-height:1.6;color:#4A5578')}>
+        {member.status === 'signed_in'
+          ? 'Choose VIP on your Membership page. It shows how to pay, and your benefits start once the first payment is confirmed.'
+          : 'Your membership lives in your account: that’s where you watch early episodes, find live links and manage your plan. Creating an account is free.'}
+      </p>
+      {member.status === 'signed_in' ? (
+        <Link to="/account/membership?plan=vip" className="press h-red" style={sx('align-self:flex-start;background:#D21034;color:#FFFFFF;border-radius:999px;padding:16px 26px;font-size:16px;font-weight:600')}>
+          Go to my membership
+        </Link>
+      ) : (
+        <div style={sx('display:flex;gap:12px;flex-wrap:wrap;align-items:center')}>
+          <Link to={`/account/sign-up?next=${next}`} className="press h-red" style={sx('background:#D21034;color:#FFFFFF;border-radius:999px;padding:16px 26px;font-size:16px;font-weight:600')}>
+            Create a free account
+          </Link>
+          <Link to={`/account/sign-in?next=${next}`} style={sx('font-size:15px;font-weight:600;color:#0B1F5C;text-decoration:underline;text-underline-offset:3px')}>
+            I already have one
+          </Link>
+        </div>
+      )}
+      <p style={sx('margin:0;font-size:13px;line-height:1.5;color:#6B6B6B')}>Cancel anytime from your account. You keep VIP access until the end of the month you paid for.</p>
+    </div>
+  );
+}
+
+function Faq({ items }: Readonly<{ items: Array<[string, string]> }>) {
   const [open, setOpen] = useState(0);
   const base = useId();
   return (
     <div style={sx('display:flex;flex-direction:column')}>
       <h3 style={sx(EYEBROW + ';color:#6B6B6B;margin:0 0 6px')}>Questions</h3>
-      {FAQ.map(([q, a], i) => (
+      {items.map(([q, a], i) => (
         <div key={q} style={sx('border-top:1px solid #CDD4E6')}>
           <h4 style={{ margin: 0 }}>
             <button
