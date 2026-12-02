@@ -116,10 +116,13 @@ describe('account dashboard', () => {
     db.tables.briefings = [{ id: 'b1', title: 'From Port-au-Prince' }];
     renderAt('/account');
     expect(await screen.findByRole('heading', { level: 1, name: 'Welcome, Marie' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Your plan/ })).toHaveTextContent('VIP'));
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Next live session/ })).toHaveTextContent('EP 52 premiere'));
-    expect(screen.getByRole('link', { name: /1 letter/ })).toHaveAttribute('href', '/account/briefings/b1');
-    expect(screen.getAllByText('JR-M-1003').length).toBeGreaterThan(0);
+    const summary = screen.getByRole('region', { name: 'Your membership' });
+    await waitFor(() => expect(summary).toHaveTextContent('VIP, $45.99 a month. Paid through'));
+    expect(summary).toHaveTextContent('JR-M-1003');
+    const coming = screen.getByRole('region', { name: 'Coming up' });
+    await waitFor(() => expect(coming).toHaveTextContent('EP 52 premiere'));
+    expect(within(coming).getByRole('link', { name: 'Read it' })).toHaveAttribute('href', '/account/briefings/b1');
+    expect(coming).toHaveTextContent('From Port-au-Prince');
     // The sidebar replaces the site's header; no newsletter, guest section or footer.
     const nav = screen.getByRole('navigation', { name: 'Account' });
     expect(within(nav).getByRole('link', { name: 'Live sessions' })).toHaveAttribute('href', '/account/live');

@@ -86,7 +86,6 @@ export function SignIn() {
 
   return (
     <AuthCard
-      eyebrow="Members"
       title="Sign in"
       intro="Your James Reports account: your plan, live sessions and settings."
       footer={
@@ -167,7 +166,7 @@ export function SignUp() {
 
   if (sentTo) {
     return (
-      <AuthCard eyebrow="Almost done" title="Check your email" footer={<TextLink to="/account/sign-in">Back to sign in</TextLink>}>
+      <AuthCard title="Check your email" footer={<TextLink to="/account/sign-in">Back to sign in</TextLink>}>
         <Notice tone="success">
           We sent a confirmation link to <b>{sentTo}</b>. Open it to activate your account. It expires after one hour; check your spam folder if it doesn’t arrive.
         </Notice>
@@ -177,7 +176,6 @@ export function SignUp() {
 
   return (
     <AuthCard
-      eyebrow="Free account"
       title="Create your account"
       intro="Free to join. Manage your briefing, and upgrade to Supporter or VIP whenever you like."
       footer={
@@ -246,7 +244,7 @@ export function ForgotPassword() {
   };
 
   return (
-    <AuthCard eyebrow="Members" title="Reset your password" intro="We’ll email you a link to choose a new password." footer={<TextLink to="/account/sign-in">Back to sign in</TextLink>}>
+    <AuthCard title="Reset your password" intro="We’ll email you a link to choose a new password." footer={<TextLink to="/account/sign-in">Back to sign in</TextLink>}>
       {client === 'error' && <ClientUnavailable />}
       {sentTo ? (
         <div style={sx('display:flex;flex-direction:column;gap:14px')}>
@@ -310,7 +308,7 @@ export function ResetPassword() {
 
   if (badLink || member.status !== 'signed_in') {
     return (
-      <AuthCard eyebrow="Members" title="Choose a new password">
+      <AuthCard title="Choose a new password">
         {badLink || waited ? (
           <div role="alert" style={sx('display:flex;flex-direction:column;gap:14px;font-size:15px;color:#4A5578')}>
             <p style={{ margin: 0 }}>{badLink ?? 'This link is invalid or has expired.'}</p>
@@ -347,7 +345,7 @@ export function ResetPassword() {
   };
 
   return (
-    <AuthCard eyebrow="Members" title="Choose a new password" intro={`For ${member.user.email}. Saving it signs out your other devices.`}>
+    <AuthCard title="Choose a new password" intro={`For ${member.user.email}. Saving it signs out your other devices.`}>
       <form onSubmit={onSubmit} noValidate style={sx('display:flex;flex-direction:column;gap:16px')}>
         <Field label="New password" type="password" autoComplete="new-password" hint={`At least ${PASSWORD_MIN} characters.`} value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
         <Field label="Repeat the password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />

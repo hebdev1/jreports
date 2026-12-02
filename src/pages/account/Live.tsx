@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { EYEBROW, FormAlert, LoadError, Skeleton } from '../../components/ui';
+import { FormAlert, LoadError, Skeleton } from '../../components/ui';
 import type { MemberClient } from '../../lib/member/client';
 import { tierOf } from '../../lib/plans';
 import { sx } from '../../lib/sx';
@@ -94,7 +94,7 @@ function LiveBody() {
             ))}
             {past.length > 0 && (
               <section aria-labelledby="past-title" style={sx('margin-top:8px')}>
-                <h2 id="past-title" style={sx(EYEBROW + ';color:#6B6B6B;margin:0 0 10px')}>
+                <h2 id="past-title" style={sx('margin:0 0 10px;font-size:15px;font-weight:600;color:#0B1F5C')}>
                   Past sessions
                 </h2>
                 <ul style={sx('list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px;color:#4A5578')}>
@@ -130,17 +130,15 @@ function EventCard({ event, client, replied, onChange }: Readonly<{ event: Membe
   };
 
   return (
-    <section aria-labelledby={`ev-${event.id}`} className="card-pad" style={sx('background:#FFFFFF;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,0.07);padding:26px;display:flex;flex-direction:column;gap:12px')}>
-      <div style={sx('display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline')}>
-        <span style={sx(EYEBROW + ';color:#D21034')}>
-          {KIND_LABEL[event.kind]}
-          {event.min_tier === 1 ? ' · Supporters & VIP' : ' · VIP'}
-        </span>
-        <span style={sx('font-size:14px;font-weight:600;color:#0B1F5C')}>{eventWhen(event)}</span>
+    <section aria-labelledby={`ev-${event.id}`} className="acct-panel card-pad" style={sx('padding:26px;display:flex;flex-direction:column;gap:12px')}>
+      <div style={sx('display:flex;flex-direction:column;gap:6px')}>
+        <h2 id={`ev-${event.id}`} style={sx("margin:0;font-family:'Playfair Display',serif;font-size:1.375rem;font-weight:700;color:#0B1F5C")}>
+          {event.title}
+        </h2>
+        <p style={sx('margin:0;font-size:14px;color:#4A5578')}>
+          <b style={{ color: '#0B1F5C' }}>{eventWhen(event)}</b> · {KIND_LABEL[event.kind]} · {event.min_tier === 1 ? 'Supporters & VIP' : 'VIP members'}
+        </p>
       </div>
-      <h2 id={`ev-${event.id}`} style={sx("margin:0;font-family:'Playfair Display',serif;font-size:24px;font-weight:700;color:#0B1F5C")}>
-        {event.title}
-      </h2>
       {event.description && <p style={sx('margin:0;font-size:15px;line-height:1.6;color:#4A5578;white-space:pre-line')}>{event.description}</p>}
       {event.location && <p style={sx('margin:0;font-size:14px;color:#4A5578')}>Where: {event.location}</p>}
       <div style={sx('display:flex;gap:12px;flex-wrap:wrap;align-items:center')}>

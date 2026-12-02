@@ -228,8 +228,8 @@ function PlanCard({ row, client, payments, email, onChange }: Readonly<{ row: Me
   return (
     <section
       aria-labelledby={`plan-${row.id}`}
-      className="card-pad"
-      style={{ ...sx('background:#FFFFFF;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,0.07);padding:28px;display:flex;flex-direction:column;gap:14px'), borderTop: `4px solid ${row.kind === 'vip' ? '#D21034' : '#00209F'}` }}
+      className="acct-panel card-pad"
+      style={sx('padding:26px;display:flex;flex-direction:column;gap:14px')}
     >
       <div style={sx('display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline')}>
         <h2 id={`plan-${row.id}`} style={sx("margin:0;font-family:'Playfair Display',serif;font-size:26px;font-weight:700;color:#0B1F5C")}>
@@ -381,7 +381,7 @@ function JoinCard({ kind, preselected, defaultName, email, upgrade, onJoined }: 
   };
 
   return (
-    <div className="card-pad" style={sx('background:#FFFFFF;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,0.07);padding:26px;display:flex;flex-direction:column;gap:14px')}>
+    <div className="acct-panel card-pad" style={sx('padding:26px;display:flex;flex-direction:column;gap:14px')}>
       <div style={sx('display:flex;justify-content:space-between;gap:10px;align-items:baseline')}>
         <h3 style={sx("margin:0;font-family:'Playfair Display',serif;font-size:24px;font-weight:700;color:#0B1F5C")}>{plan.name}</h3>
         <span style={sx("font-family:'Oswald',sans-serif;font-size:20px;font-weight:700;color:#D21034")}>{plan.price}</span>

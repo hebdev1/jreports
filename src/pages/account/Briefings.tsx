@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { RichText } from '../../components/RichText';
-import { EYEBROW, LoadError, Skeleton } from '../../components/ui';
+import { LoadError, Skeleton } from '../../components/ui';
 import { dayOf } from '../../lib/format';
 import type { MemberClient } from '../../lib/member/client';
 import { tierOf } from '../../lib/plans';
@@ -64,19 +64,21 @@ function BriefingsBody() {
               </Notice>
             )}
             {tier === 2 && list.items.length === 0 && <p style={sx('margin:0;font-size:15px;color:#4A5578')}>The first briefing is on its way.</p>}
-            <ul style={sx('list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px')}>
+            {list.items.length > 0 && (
+            <ul className="acct-panel" style={sx('list-style:none;margin:0;padding:4px 22px')}>
               {list.items.map((b) => (
                 <li key={b.id}>
-                  <Link to={`/account/briefings/${b.id}`} className="h-lift" style={sx('display:flex;flex-direction:column;gap:8px;background:#FFFFFF;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,0.07);padding:22px 24px;color:#0B1F5C')}>
-                    <span style={sx(EYEBROW + ';color:#6B6B6B')}>
+                  <Link to={`/account/briefings/${b.id}`} className="acct-letter">
+                    <span className="acct-letter-title">{b.title}</span>
+                    <span style={sx('font-size:13px;color:#4A5578')}>
                       {b.published_at ? dayOf(b.published_at) : ''} · {b.language}
                     </span>
-                    <span style={sx("font-family:'Playfair Display',serif;font-size:22px;font-weight:700")}>{b.title}</span>
                     {b.summary && <span style={sx('font-size:15px;line-height:1.55;color:#4A5578')}>{b.summary}</span>}
                   </Link>
                 </li>
               ))}
             </ul>
+            )}
           </>
         )}
       </div>
