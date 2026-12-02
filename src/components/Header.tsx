@@ -41,17 +41,16 @@ export function isActive(path: string, to: string): boolean {
 }
 
 /**
- * "Sign in" / "My account": shown once accounts are open (Site → Members in
- * the admin), or to anyone already signed in.
+ * "Sign in" / "Your account", always shown. Creating an account and the paid
+ * plans stay closed until accounts open (Site → Members & payments in the
+ * admin); existing accounts can sign in at any time.
  */
-export function useAccountEntry(): { to: string; label: string; text: string; initial: string | null } | null {
+export function useAccountEntry(): { to: string; label: string; text: string; initial: string | null } {
   const member = useMember();
-  const { cfg } = useConfig();
   if (member.status === 'signed_in') {
     const initial = (member.user.displayName || member.user.email).trim().charAt(0).toUpperCase() || null;
     return { to: '/account', label: 'Your account', text: 'Your account', initial };
   }
-  if (!cfg.membership.enabled) return null;
   return { to: '/account/sign-in', label: 'Sign in', text: 'Sign in', initial: null };
 }
 

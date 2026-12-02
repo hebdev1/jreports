@@ -158,17 +158,24 @@ describe('member session', () => {
 });
 
 describe('header account entry', () => {
-  it('stays hidden until accounts open', async () => {
-    renderAt('/');
-    expect(await screen.findAllByRole('link', { name: /donate/i })).not.toHaveLength(0);
-    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
-  });
-
-  it('offers sign-in once accounts are open', async () => {
-    withConfig({ membership: { enabled: true } });
+  it('always offers sign-in, even before accounts open', async () => {
     renderAt('/');
     const links = await screen.findAllByRole('link', { name: 'Sign in' });
     expect(links[0]).toHaveAttribute('href', '/account/sign-in');
+  });
+
+  it('offers a new account on the sign-in page only once accounts are open', async () => {
+    resetMemberForTests({ settled: true });
+    renderAt('/account/sign-in');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Create a free account' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the sign-up form closed until accounts open', async () => {
+    resetMemberForTests({ settled: true });
+    renderAt('/account/sign-up');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Accounts open soon' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create my free account' })).not.toBeInTheDocument();
   });
 
   it('shows the account to a signed-in member even before accounts open', async () => {
@@ -213,6 +220,7 @@ describe('account pages', () => {
   });
 
   it('creates an account and asks to confirm the email', async () => {
+    withConfig({ membership: { enabled: true } });
     resetMemberForTests({ settled: true });
     fake.client.auth.signUp.mockResolvedValueOnce({ data: { session: null, user: { id: 'new' } }, error: null });
     const user = userEvent.setup();

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { Field, FormAlert } from '../../components/ui';
+import { Field, FormAlert, Skeleton } from '../../components/ui';
+import { useConfig } from '../../lib/content';
 import { linkError, waitSeconds } from '../../lib/authLinks';
 import { Captcha, CAPTCHA_SITE_KEY, type CaptchaHandle } from '../../lib/captcha';
 import { safeNext, useMember } from '../../lib/member/session';
@@ -39,6 +40,7 @@ function useCaptcha() {
 export function SignIn() {
   useTitle('Sign in');
   useNoIndex();
+  const { cfg } = useConfig();
   const member = useMember();
   const client = useMemberClient();
   const navigate = useNavigate();
@@ -89,10 +91,12 @@ export function SignIn() {
       title="Sign in"
       intro="Your James Reports account: your plan, live sessions and settings."
       footer={
-        <>
-          New here?{' '}
-          <TextLink to={`/account/sign-up${next !== '/account' ? `?next=${encodeURIComponent(next)}` : ''}`}>Create a free account</TextLink>
-        </>
+        cfg.membership.enabled ? (
+          <>
+            New here?{' '}
+            <TextLink to={`/account/sign-up${next !== '/account' ? `?next=${encodeURIComponent(next)}` : ''}`}>Create a free account</TextLink>
+          </>
+        ) : undefined
       }
     >
       {client === 'error' && <ClientUnavailable />}
@@ -123,6 +127,29 @@ export function SignIn() {
 export function SignUp() {
   useTitle('Create your account');
   useNoIndex();
+  const { cfg, status } = useConfig();
+  const member = useMember();
+  const [params] = useSearchParams();
+  // Someone already signed in goes where they were heading, as before.
+  if (member.status === 'signed_in') return <Navigate to={safeNext(params.get('next'))} replace />;
+  if (status === 'loading') {
+    return (
+      <AuthCard title="Create your account">
+        <Skeleton count={3} css="height:48px" />
+      </AuthCard>
+    );
+  }
+  if (!cfg.membership.enabled) {
+    return (
+      <AuthCard title="Accounts open soon" footer={<TextLink to="/account/sign-in">Already have an account? Sign in</TextLink>}>
+        <Notice>Free James Reports accounts aren’t open yet. Please check back soon.</Notice>
+      </AuthCard>
+    );
+  }
+  return <SignUpForm />;
+}
+
+function SignUpForm() {
   const member = useMember();
   const client = useMemberClient();
   const navigate = useNavigate();

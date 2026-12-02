@@ -71,11 +71,11 @@ dialog.sub-dialog::backdrop { background: rgba(8, 18, 48, 0.6); backdrop-filter:
 .nav-toggle { display: none !important; }
 .mobile-nav { display: none; }
 
-/* The full header (with the account button) needs ~1362px; tighter spacing gets it to ~1274px, below which it would wrap. */
-@media (max-width: 1365px) {
-  .hdr-inner { gap: 16px !important; }
-  .nav-desktop .nav-item { padding: 8px 10px !important; }
-}
+/* With the Sign in button always there, the header needs ~1362px at the design's spacing: more than its
+   1320px box, so "Booking" wrapped to a second line. The tighter spacing (~1274px) fits at every width;
+   below 1290px the menu button takes over. */
+.hdr-inner { gap: 16px !important; }
+.nav-desktop .nav-item { padding: 8px 10px !important; }
 @media (max-width: 1289px) {
   .nav-desktop, .hdr-secondary { display: none !important; }
   .nav-toggle { display: inline-flex !important; }
