@@ -4,7 +4,8 @@ import { Button } from '@/admin/components/ui/button';
 
 /**
  * An ordered list editor: rows with move up / move down / remove and an add
- * button. Works with react-hook-form's useFieldArray or plain state.
+ * button. Works with react-hook-form's useFieldArray or plain state. A fixed
+ * list (only reordered) leaves out onAdd and onRemove, and shows neither button.
  */
 export function ListField<T>({
   label,
@@ -25,8 +26,8 @@ export function ListField<T>({
   items: T[];
   getKey: (item: T, index: number) => string;
   renderItem: (item: T, index: number) => ReactNode;
-  onAdd: () => void;
-  onRemove: (index: number) => void;
+  onAdd?: () => void;
+  onRemove?: (index: number) => void;
   onMove: (from: number, to: number) => void;
   max: number;
   addLabel?: string;
@@ -58,16 +59,18 @@ export function ListField<T>({
                 <Button type="button" size="icon-sm" variant="ghost" disabled={i === items.length - 1} onClick={() => onMove(i, i + 1)} aria-label={`Move item ${i + 1} down`}>
                   <ArrowDown />
                 </Button>
-                <Button type="button" size="icon-sm" variant="ghost" onClick={() => onRemove(i)} aria-label={`Remove item ${i + 1}`} className="text-muted-foreground hover:text-destructive">
-                  <Trash2 />
-                </Button>
+                {onRemove && (
+                  <Button type="button" size="icon-sm" variant="ghost" onClick={() => onRemove(i)} aria-label={`Remove item ${i + 1}`} className="text-muted-foreground hover:text-destructive">
+                    <Trash2 />
+                  </Button>
+                )}
               </div>
             )}
           </li>
         ))}
       </ol>
       {error && <p className="text-[12px] font-medium text-destructive">{error}</p>}
-      {!disabled && (
+      {!disabled && onAdd && (
         <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={items.length >= max} onClick={onAdd}>
           <Plus aria-hidden="true" /> {addLabel}
         </Button>

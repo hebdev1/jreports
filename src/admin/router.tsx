@@ -11,6 +11,7 @@ import { InboxPage } from './routes/inbox';
 import { MediaPage } from './routes/media';
 import { NotFoundPage } from './routes/not-found';
 import { OverviewPage } from './routes/overview';
+import { SectionIndexPage } from './routes/section';
 import { MemberPage, MembersPage } from './routes/members';
 import { BriefingAdminPage, BriefingsAdminPage, EventPage, EventsPage } from './routes/perks';
 import { PledgePage, PledgeRedirect, SupportersPage, VipRedirect } from './routes/supporters';
@@ -58,6 +59,7 @@ export const adminRoutes: RouteObject[] = [
             path: 'inbox',
             handle: { crumb: 'Inbox' },
             children: [
+              { index: true, element: <SectionIndexPage group="Inbox" /> },
               // Pledges moved to their own VIP Club and Donations tabs.
               { path: 'pledges', element: <Navigate to="/admin/donations" replace /> },
               { path: ':kind', element: <InboxPage /> },
@@ -111,6 +113,7 @@ export const adminRoutes: RouteObject[] = [
             path: 'site',
             handle: { crumb: 'Site' },
             children: [
+              { index: true, element: <SectionIndexPage group="Site" /> },
               { path: 'home', handle: { crumb: 'Homepage' }, element: <HomeSettingsPage /> },
               { path: 'header', handle: { crumb: 'Header & footer' }, element: <HeaderSettingsPage /> },
               { path: 'watch', handle: { crumb: 'Watch & podcast' }, element: <WatchSettingsPage /> },

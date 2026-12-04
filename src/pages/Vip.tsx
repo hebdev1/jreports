@@ -17,7 +17,7 @@ export const VIP_PRICE_CENTS = 4599;
 // account. YouTube's own ads, a private audio feed and transcripts aren't
 // promised: the site can't deliver them.
 const BENEFITS: Array<[string, string]> = [
-  ['Early access on the site', 'Watch new episodes on jamesreports.com up to 48 hours before they’re public.'],
+  ['Early access on the site', 'Watch new episodes on jamesreports.com up to 72 hours before they’re public.'],
   ['A seat at podcast premieres', 'A members-only link in your account to join each premiere live with James, with your questions answered on air.'],
   ['Monthly live Q&A with James', 'A private video session every month to ask about the stories, the guests and what comes next.'],
   ['No sponsor messages on the site', 'Read and watch on jamesreports.com without sponsor messages.'],
@@ -49,7 +49,7 @@ function faq(accounts: boolean): Array<[string, string]> {
     ];
   }
   return [
-    ['When do I get early access?', 'New episodes unlock on jamesreports.com for VIP members up to 48 hours before the public release. Sign in to your account to watch them.'],
+    ['When do I get early access?', 'New episodes unlock on jamesreports.com for VIP members up to 72 hours before the public release. Sign in to your account to watch them.'],
     ['How do premieres work?', 'Before each premiere, the members-only link appears in your account under Live. James takes VIP questions live during the show.'],
     ['Can I cancel anytime?', 'Yes, from your account. You keep VIP access until the end of the month you paid for.'],
     tax,

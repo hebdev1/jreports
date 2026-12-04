@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CalendarClock, Loader2, Mail, Plus, Save, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Loader2, Mail, Plus, Save, Search, Trash2, Users } from 'lucide-react';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { EmptyState, ErrorState, Forbidden, LoadingBlock, Page, PageHeader, Panel, StatusBadge, useConfirm, usePageTitle, useUnsavedGuard } from '@/admin/components/common';
 import { Button } from '@/admin/components/ui/button';
@@ -10,10 +10,12 @@ import { Label } from '@/admin/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/admin/components/ui/select';
 import { Switch } from '@/admin/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/admin/components/ui/table';
+import { Tabs, TabsList, TabsTrigger } from '@/admin/components/ui/tabs';
 import { Textarea } from '@/admin/components/ui/textarea';
 import { useAuth } from '@/admin/lib/auth';
 import { must, toAdminError } from '@/admin/lib/errors';
 import { formatDateTime, timeAgo } from '@/admin/lib/format';
+import { pgrstLike } from '@/admin/lib/data';
 import { sb } from '@/admin/lib/supabase';
 import { isRichDoc, type RichDoc } from '@/lib/richtext';
 
@@ -43,6 +45,72 @@ function Field({ id, label, children, hint }: Readonly<{ id: string; label: stri
   );
 }
 
+const LIST_PAGE = 25;
+
+/** Search, a tab and the page, kept in the address bar so a list survives a reload or a back. */
+function useListState(defaultTab: string) {
+  const [params, setParams] = useSearchParams();
+  const set = (key: string, value: string | null) =>
+    setParams(
+      (p) => {
+        if (value) p.set(key, value);
+        else p.delete(key);
+        if (key !== 'page') p.delete('page');
+        return p;
+      },
+      { replace: true },
+    );
+  return { q: params.get('q') ?? '', tab: params.get('tab') ?? defaultTab, page: Math.max(1, Number(params.get('page')) || 1), set };
+}
+
+function ListToolbar({ tabs, tab, onTab, q, onSearch, placeholder }: Readonly<{ tabs: Array<{ value: string; label: string }>; tab: string; onTab: (v: string) => void; q: string; onSearch: (v: string) => void; placeholder: string }>) {
+  const [text, setText] = useState(q);
+  return (
+    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <Tabs value={tab} onValueChange={onTab}>
+        <TabsList aria-label="Show">
+          {tabs.map((t) => (
+            <TabsTrigger key={t.value} value={t.value}>
+              {t.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <form
+        role="search"
+        className="relative sm:w-72"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSearch(text.trim());
+        }}
+      >
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input type="search" aria-label={placeholder} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== q && onSearch(text.trim())} className="pl-8" />
+      </form>
+    </div>
+  );
+}
+
+function ListPager({ page, total, onPage }: Readonly<{ page: number; total: number; onPage: (p: number) => void }>) {
+  const pages = Math.max(1, Math.ceil(total / LIST_PAGE));
+  if (total <= LIST_PAGE) return <p className="mt-3 text-[12px] text-muted-foreground tabular-nums">{total === 1 ? '1 item' : `${total} items`}</p>;
+  return (
+    <div className="mt-3 flex items-center justify-between gap-3 text-[12px] text-muted-foreground">
+      <span className="tabular-nums">
+        {(page - 1) * LIST_PAGE + 1}–{Math.min(page * LIST_PAGE, total)} of {total}
+      </span>
+      <span className="flex gap-2">
+        <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+          Previous
+        </Button>
+        <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+          Next
+        </Button>
+      </span>
+    </div>
+  );
+}
+
 // ============================================================ live sessions
 
 export interface AdminEvent {
@@ -62,16 +130,34 @@ export interface AdminEvent {
 
 const KIND_LABEL: Record<AdminEvent['kind'], string> = { premiere: 'Premiere', qa: 'Live Q&A', event: 'Event' };
 
+const UNPUBLISH_TEXT = {
+  event: 'Members no longer see it or its join link in their account. It stays here as a draft.',
+  briefing: 'Members can no longer read it in their account. It stays here as a draft.',
+} as const;
+
 export function EventsPage() {
   usePageTitle('Live sessions');
   const { can } = useAuth();
   const navigate = useNavigate();
+  const list = useListState('upcoming');
   const events = useQuery({
-    queryKey: ['member-events'],
-    queryFn: async () => must(await sb.from('member_events').select('*').order('starts_at', { ascending: false }).limit(200)) as AdminEvent[],
+    queryKey: ['member-events', list.tab, list.q, list.page],
+    placeholderData: (prev) => prev,
+    queryFn: async () => {
+      const now = new Date().toISOString();
+      let query = sb.from('member_events').select('*', { count: 'exact' });
+      if (list.tab === 'upcoming') query = query.gte('starts_at', now).order('starts_at', { ascending: true });
+      else if (list.tab === 'past') query = query.lt('starts_at', now).order('starts_at', { ascending: false });
+      else if (list.tab === 'draft') query = query.eq('status', 'draft').order('starts_at', { ascending: false });
+      else query = query.order('starts_at', { ascending: false });
+      if (list.q) query = query.ilike('title', pgrstLike(list.q));
+      const res = await query.range((list.page - 1) * LIST_PAGE, list.page * LIST_PAGE - 1);
+      return { rows: must(res) as AdminEvent[], total: res.count ?? 0 };
+    },
   });
   if (!can('view')) return <Forbidden permission="view" />;
-  const rows = events.data ?? [];
+  const rows = events.data?.rows ?? [];
+  const filtered = list.tab !== 'all' || list.q !== '';
   return (
     <Page width="wide">
       <PageHeader
@@ -87,13 +173,31 @@ export function EventsPage() {
           )
         }
       />
+      <ListToolbar
+        tabs={[
+          { value: 'upcoming', label: 'Upcoming' },
+          { value: 'past', label: 'Past' },
+          { value: 'draft', label: 'Drafts' },
+          { value: 'all', label: 'All' },
+        ]}
+        tab={list.tab}
+        onTab={(v) => list.set('tab', v === 'upcoming' ? null : v)}
+        q={list.q}
+        onSearch={(v) => list.set('q', v || null)}
+        placeholder="Search sessions"
+      />
       {events.isError ? (
         <ErrorState error={events.error} onRetry={() => void events.refetch()} />
       ) : events.isPending ? (
         <LoadingBlock rows={5} />
       ) : rows.length === 0 ? (
-        <EmptyState icon={CalendarClock} title="No sessions yet" description="Schedule the next premiere or Q&A: members see it in their account under Live." />
+        filtered ? (
+          <EmptyState icon={CalendarClock} title={list.q ? 'No sessions match' : list.tab === 'upcoming' ? 'Nothing coming up' : 'Nothing here'} description={list.q ? 'Try another word, or look in All.' : list.tab === 'upcoming' ? 'Schedule the next premiere or Q&A: members see it in their account under Live.' : 'Sessions appear here once they match this tab.'} />
+        ) : (
+          <EmptyState icon={CalendarClock} title="No sessions yet" description="Schedule the next premiere or Q&A: members see it in their account under Live." />
+        )
       ) : (
+        <>
         <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
@@ -127,6 +231,8 @@ export function EventsPage() {
             </TableBody>
           </Table>
         </div>
+        <ListPager page={list.page} total={events.data?.total ?? 0} onPage={(p) => list.set('page', p > 1 ? String(p) : null)} />
+        </>
       )}
     </Page>
   );
@@ -296,7 +402,16 @@ export function EventPage() {
               </Button>
             )}
             {can('publish') && form.status === 'published' && (
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void save(undefined, 'draft')}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void confirm({ title: `Unpublish “${form.title}”?`, description: UNPUBLISH_TEXT.event, confirmLabel: 'Unpublish' }).then((ok) => {
+                    if (ok) void save(undefined, 'draft');
+                  })
+                }
+              >
                 Unpublish
               </Button>
             )}
@@ -360,12 +475,21 @@ export function BriefingsAdminPage() {
   usePageTitle('Briefings');
   const { can } = useAuth();
   const navigate = useNavigate();
+  const state = useListState('all');
   const list = useQuery({
-    queryKey: ['briefings'],
-    queryFn: async () => must(await sb.from('briefings').select('id, title, language, min_tier, status, published_at, updated_at').order('updated_at', { ascending: false }).limit(200)) as AdminBriefing[],
+    queryKey: ['briefings', state.tab, state.q, state.page],
+    placeholderData: (prev) => prev,
+    queryFn: async () => {
+      let query = sb.from('briefings').select('id, title, language, min_tier, status, published_at, updated_at', { count: 'exact' }).order('updated_at', { ascending: false });
+      if (state.tab === 'published' || state.tab === 'draft') query = query.eq('status', state.tab);
+      if (state.q) query = query.ilike('title', pgrstLike(state.q));
+      const res = await query.range((state.page - 1) * LIST_PAGE, state.page * LIST_PAGE - 1);
+      return { rows: must(res) as AdminBriefing[], total: res.count ?? 0 };
+    },
   });
   if (!can('view')) return <Forbidden permission="view" />;
-  const rows = list.data ?? [];
+  const rows = list.data?.rows ?? [];
+  const filtered = state.tab !== 'all' || state.q !== '';
   return (
     <Page width="wide">
       <PageHeader
@@ -381,13 +505,30 @@ export function BriefingsAdminPage() {
           )
         }
       />
+      <ListToolbar
+        tabs={[
+          { value: 'all', label: 'All' },
+          { value: 'published', label: 'Published' },
+          { value: 'draft', label: 'Drafts' },
+        ]}
+        tab={state.tab}
+        onTab={(v) => state.set('tab', v === 'all' ? null : v)}
+        q={state.q}
+        onSearch={(v) => state.set('q', v || null)}
+        placeholder="Search briefings"
+      />
       {list.isError ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : list.isPending ? (
         <LoadingBlock rows={5} />
       ) : rows.length === 0 ? (
-        <EmptyState icon={Users} title="No briefings yet" description="Write the first letter: VIP members read it in their account under Briefings." />
+        filtered ? (
+          <EmptyState icon={Users} title={state.q ? 'No briefings match' : 'Nothing here'} description={state.q ? 'Try another word, or look in All.' : 'Briefings appear here once they match this tab.'} />
+        ) : (
+          <EmptyState icon={Users} title="No briefings yet" description="Write the first letter: VIP members read it in their account under Briefings." />
+        )
       ) : (
+        <>
         <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
@@ -416,6 +557,8 @@ export function BriefingsAdminPage() {
             </TableBody>
           </Table>
         </div>
+        <ListPager page={state.page} total={list.data?.total ?? 0} onPage={(p) => state.set('page', p > 1 ? String(p) : null)} />
+        </>
       )}
     </Page>
   );
@@ -565,7 +708,16 @@ export function BriefingAdminPage() {
               </Button>
             )}
             {can('publish') && form.status === 'published' && (
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void save(undefined, 'draft')}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void confirm({ title: `Unpublish “${form.title}”?`, description: UNPUBLISH_TEXT.briefing, confirmLabel: 'Unpublish' }).then((ok) => {
+                    if (ok) void save(undefined, 'draft');
+                  })
+                }
+              >
                 Unpublish
               </Button>
             )}

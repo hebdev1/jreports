@@ -26,6 +26,9 @@ export const AUDIT_ENTITIES: Record<string, { label: string; link?: (id: string)
   booking_requests: { label: 'Booking request', link: () => '/admin/inbox/bookings' },
   guest_requests: { label: 'Guest request', link: () => '/admin/inbox/guests' },
   support_pledges: { label: 'Pledge', link: (id) => `/admin/pledges/${id}` },
+  pledge_payments: { label: 'Payment', link: () => '/admin/memberships' },
+  member_events: { label: 'Live session', link: (id) => `/admin/live/${id}` },
+  briefings: { label: 'Briefing', link: (id) => `/admin/briefings/${id}` },
   talent_releases: { label: 'Talent release', link: () => '/admin/inbox/releases' },
   newsletter_subscribers: { label: 'Subscriber', link: () => '/admin/inbox/subscribers' },
 };

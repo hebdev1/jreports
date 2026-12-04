@@ -234,8 +234,6 @@ function SectionOrder({ form, disabled }: Readonly<{ form: UseFormReturn<HomeFor
       getKey={(f) => f.id}
       max={HOME_SECTIONS.length}
       disabled={disabled}
-      onAdd={() => {}}
-      onRemove={() => {}}
       onMove={arr.move}
       renderItem={(f, i) => {
         const meta = HOME_SECTIONS.find((s) => s.key === f.key);

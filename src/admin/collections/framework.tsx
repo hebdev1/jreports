@@ -35,7 +35,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/admin/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/admin/components/ui/tabs';
 import { useAuth } from '@/admin/lib/auth';
-import { useList, type ContentEntity, type ContentStatus } from '@/admin/lib/data';
+import { useList, type ContentEntity, type ContentStatus, fetchList } from '@/admin/lib/data';
 import { AdminError, must, toAdminError } from '@/admin/lib/errors';
 import { formatDateTime, timeAgo } from '@/admin/lib/format';
 import { sb } from '@/admin/lib/supabase';
@@ -189,17 +189,31 @@ export function CollectionList<F extends FieldValues, R extends ContentRow>({ de
     },
   };
 
+  // The row just above or below, even when it sits on the previous or next page.
+  const neighbour = async (index: number, dir: -1 | 1): Promise<R | undefined> => {
+    if (rows[index + dir]) return rows[index + dir];
+    const at = (page - 1) * PAGE_SIZE + index + dir;
+    if (at < 0 || at >= count) return undefined;
+    const res = await fetchList<R>({ table: def.entity, select: def.listSelect, page: at + 1, pageSize: 1, searchColumns: def.searchColumns, filters, sort: { column: sort.column, ascending: sort.ascending } });
+    return res.rows[0];
+  };
+
   const move = async (index: number, dir: -1 | 1) => {
     const a = rows[index];
-    const b = rows[index + dir];
-    if (!a || !b) return;
     setBusy(true);
+    const b = a ? await neighbour(index, dir).catch(() => undefined) : undefined;
+    if (!a || !b) {
+      setBusy(false);
+      return;
+    }
+    const crossesPage = !rows[index + dir];
     try {
       const aOrder = Number(a.sort_order);
       const bOrder = Number(b.sort_order);
       await updateWithVersion(def.entity, def.idOf(a), a.version, { sort_order: bOrder === aOrder ? bOrder + dir : bOrder });
       await updateWithVersion(def.entity, def.idOf(b), b.version, { sort_order: aOrder });
       await refresh();
+      if (crossesPage) toast.success(`“${def.titleOf(a)}” moved to page ${dir < 0 ? page - 1 : page + 1}.`);
     } catch (err) {
       toast.error(toAdminError(err).message);
       await refresh();
@@ -404,10 +418,10 @@ export function CollectionList<F extends FieldValues, R extends ContentRow>({ de
                       <div className="flex items-center justify-end gap-0.5">
                         {orderMode && can('publish') && (
                           <>
-                            <Button size="icon-sm" variant="ghost" disabled={busy || i === 0} onClick={() => void move(i, -1)} aria-label={`Move ${def.titleOf(r)} up`}>
+                            <Button size="icon-sm" variant="ghost" disabled={busy || (page - 1) * PAGE_SIZE + i === 0} onClick={() => void move(i, -1)} aria-label={`Move ${def.titleOf(r)} up`}>
                               <ArrowUp />
                             </Button>
-                            <Button size="icon-sm" variant="ghost" disabled={busy || i === rows.length - 1} onClick={() => void move(i, 1)} aria-label={`Move ${def.titleOf(r)} down`}>
+                            <Button size="icon-sm" variant="ghost" disabled={busy || (page - 1) * PAGE_SIZE + i >= count - 1} onClick={() => void move(i, 1)} aria-label={`Move ${def.titleOf(r)} down`}>
                               <ArrowDown />
                             </Button>
                           </>

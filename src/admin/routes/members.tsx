@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Copy, Search, UserRound } from 'lucide-react';
+import { ArrowLeft, Copy, Download, Loader2, Search, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -9,7 +9,8 @@ import { Button } from '@/admin/components/ui/button';
 import { Input } from '@/admin/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/admin/components/ui/table';
 import { useAuth } from '@/admin/lib/auth';
-import { must } from '@/admin/lib/errors';
+import { downloadCsv, toCsv } from '@/admin/lib/data';
+import { must, toAdminError } from '@/admin/lib/errors';
 import { formatDate, formatDateTime, formatMoney, timeAgo } from '@/admin/lib/format';
 import { sb } from '@/admin/lib/supabase';
 import { cn } from '@/admin/lib/utils';
@@ -62,6 +63,7 @@ export function MembersPage() {
   const [search, setSearch] = useState(params.get('q') ?? '');
   const q = params.get('q') ?? '';
   const page = Math.max(1, Number(params.get('page')) || 1);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -88,6 +90,39 @@ export function MembersPage() {
   const rows = list.data ?? [];
   const count = rows[0]?.total ?? 0;
   const pages = Math.max(1, Math.ceil(count / PAGE_SIZE));
+  // Every member matching the search, 200 at a time (the most the list function returns per call).
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const all: MemberRow[] = [];
+      for (let offset = 0; ; offset += 200) {
+        const chunk = must(await sb.rpc('admin_member_list', { p_search: q, p_limit: 200, p_offset: offset })) as MemberRow[];
+        all.push(...chunk);
+        if (chunk.length < 200 || all.length >= (chunk[0]?.total ?? 0)) break;
+      }
+      const rows = all.map((m) => ({ ...m, plan: TIER_LABELS[m.tier] ?? 'Free', email_confirmed: m.email_confirmed ? 'Yes' : 'No', on_team: m.on_team ? 'Yes' : 'No' }));
+      downloadCsv(
+        `members-${new Date().toISOString().slice(0, 10)}.csv`,
+        toCsv(rows, [
+          { key: 'member_no', label: 'Member number' },
+          { key: 'display_name', label: 'Name' },
+          { key: 'email', label: 'Email' },
+          { key: 'email_confirmed', label: 'Email confirmed' },
+          { key: 'plan', label: 'Plan' },
+          { key: 'paid_through', label: 'Paid through' },
+          { key: 'created_at', label: 'Joined' },
+          { key: 'last_sign_in_at', label: 'Last sign-in' },
+          { key: 'on_team', label: 'Team' },
+        ]),
+      );
+      toast.success(`Exported ${rows.length} member${rows.length === 1 ? '' : 's'}`);
+    } catch (err) {
+      toast.error(toAdminError(err).message);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const setPage = (n: number) => {
     const next = new URLSearchParams(params);
     next.set('page', String(n));
@@ -100,6 +135,12 @@ export function MembersPage() {
         title="Members"
         description="Accounts created on the website. A plan (Supporter or VIP) comes from a membership with paid time left; record payments in Memberships."
         actions={
+          <>
+          {can('export') && (
+            <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting || count === 0}>
+              {exporting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />} Export CSV
+            </Button>
+          )}
           <Button
             variant="outline"
             onClick={async () => {
@@ -115,6 +156,7 @@ export function MembersPage() {
           >
             <Copy aria-hidden="true" /> Copy VIP credits
           </Button>
+          </>
         }
       />
       <div className="mb-4 flex justify-end">

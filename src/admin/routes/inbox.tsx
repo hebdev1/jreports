@@ -39,6 +39,8 @@ interface InboxDef {
   detail: Array<{ label: string; value: (r: Row) => ReactNode }>;
   exportColumns: Array<{ key: string; label: string }>;
   titleOf: (r: Row) => string;
+  /** Extra drop-down filters (kept in the address bar under `key`); each option adds column filters to the list and the export. */
+  extraFilters?: Array<{ key: string; label: string; anyLabel: string; options: Array<{ value: string; label: string; filter: Record<string, string> }> }>;
 }
 
 const list = (v: unknown) => (Array.isArray(v) ? v.join(', ') : '—');
@@ -195,6 +197,24 @@ export const INBOX: Record<string, InboxDef> = {
       { label: 'Breaking news', value: (r) => (r.alert_breaking ? 'Yes' : 'No') },
       { label: 'Signed up from', value: (r) => (r.source === 'footer' ? 'Footer form' : 'Subscribe button') },
     ],
+    extraFilters: [
+      {
+        key: 'language',
+        label: 'Language',
+        anyLabel: 'Any language',
+        options: ['English', 'Kreyòl', 'Français', 'Español'].map((l) => ({ value: l, label: l, filter: { language: l } })),
+      },
+      {
+        key: 'alert',
+        label: 'Wants',
+        anyLabel: 'Any alert',
+        options: [
+          { value: 'premiere', label: 'Premiere alerts', filter: { alert_premiere: 'true' } },
+          { value: 'briefing', label: 'The weekly briefing', filter: { alert_briefing: 'true' } },
+          { value: 'breaking', label: 'Breaking news', filter: { alert_breaking: 'true' } },
+        ],
+      },
+    ],
     exportColumns: [
       { key: 'email', label: 'Email' }, { key: 'language', label: 'Language' }, { key: 'status', label: 'Status' }, { key: 'alert_premiere', label: 'Premieres' },
       { key: 'alert_briefing', label: 'Briefing' }, { key: 'alert_breaking', label: 'Breaking' }, { key: 'source', label: 'Source' }, { key: 'created_at', label: 'Signed up' },
@@ -220,6 +240,11 @@ function InboxView({ def }: Readonly<{ def: InboxDef }>) {
   const [exporting, setExporting] = useState(false);
   const status = params.get('status') ?? 'all';
   const page = Math.max(1, Number(params.get('page')) || 1);
+  const extra: Record<string, string> = Object.assign(
+    {},
+    ...(def.extraFilters ?? []).map((ef) => ef.options.find((o) => o.value === params.get(ef.key))?.filter ?? {}),
+  );
+  const filtering = (def.extraFilters ?? []).some((ef) => params.get(ef.key));
 
   const setParam = (k: string, v: string | null) => {
     const next = new URLSearchParams(params);
@@ -242,7 +267,7 @@ function InboxView({ def }: Readonly<{ def: InboxDef }>) {
     pageSize: PAGE_SIZE,
     search: params.get('q') ?? '',
     searchColumns: def.searchColumns,
-    filters: { status: status === 'all' ? undefined : status },
+    filters: { status: status === 'all' ? undefined : status, ...extra },
     sort: { column: def.dateColumn, ascending: false },
   });
 
@@ -253,6 +278,7 @@ function InboxView({ def }: Readonly<{ def: InboxDef }>) {
     try {
       let q = sb.from(def.table).select('*').order(def.dateColumn, { ascending: false }).limit(5000);
       if (status !== 'all') q = q.eq('status', status);
+      for (const [k, v] of Object.entries(extra)) q = q.eq(k, v);
       const term = params.get('q')?.trim();
       if (term) q = q.or(def.searchColumns.map((c) => `${c}.ilike.${pgrstLike(term)}`).join(','));
       const data = must(await q) as Row[];
@@ -294,9 +320,26 @@ function InboxView({ def }: Readonly<{ def: InboxDef }>) {
             ))}
           </TabsList>
         </Tabs>
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" aria-label={`Search ${def.title.toLowerCase()}`} className="pl-8" />
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          {(def.extraFilters ?? []).map((ef) => (
+            <Select key={ef.key} value={params.get(ef.key) ?? 'any'} onValueChange={(v) => setParam(ef.key, v === 'any' ? null : v)}>
+              <SelectTrigger className="w-full sm:w-44" aria-label={ef.label}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="any">{ef.anyLabel}</SelectItem>
+                {ef.options.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ))}
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" aria-label={`Search ${def.title.toLowerCase()}`} className="pl-8" />
+          </div>
         </div>
       </div>
 
@@ -307,8 +350,8 @@ function InboxView({ def }: Readonly<{ def: InboxDef }>) {
       ) : data.length === 0 ? (
         <EmptyState
           icon={def.icon}
-          title={params.get('q') || status !== 'all' ? 'Nothing matches' : 'Nothing here yet'}
-          description={params.get('q') || status !== 'all' ? 'Try another search or status.' : 'New submissions from the website appear here as soon as they’re sent.'}
+          title={params.get('q') || status !== 'all' || filtering ? 'Nothing matches' : 'Nothing here yet'}
+          description={params.get('q') || status !== 'all' || filtering ? 'Try another search, status or filter.' : 'New submissions from the website appear here as soon as they’re sent.'}
         />
       ) : (
         <div className={cn('overflow-hidden rounded-xl border bg-card', rows.isFetching && 'opacity-70')}>

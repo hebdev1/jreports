@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   CalendarCheck,
+  CalendarClock,
   CircleAlert,
   Clapperboard,
   Crown,
@@ -13,7 +14,9 @@ import {
   Newspaper,
   PenLine,
   Plus,
+  ScrollText,
   Upload,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import { useMemo } from 'react';
@@ -64,12 +67,15 @@ const ENTITY_LINKS: Record<string, { label: string; to: (id: string) => string }
   booking_requests: { label: 'Booking request', to: () => '/admin/inbox/bookings' },
   guest_requests: { label: 'Guest request', to: () => '/admin/inbox/guests' },
   support_pledges: { label: 'Pledge', to: (id) => `/admin/pledges/${id}` },
+  pledge_payments: { label: 'Payment', to: () => '/admin/memberships' },
+  member_events: { label: 'Live session', to: (id) => `/admin/live/${id}` },
+  briefings: { label: 'Briefing', to: (id) => `/admin/briefings/${id}` },
   talent_releases: { label: 'Talent release', to: () => '/admin/inbox/releases' },
   newsletter_subscribers: { label: 'Subscriber', to: () => '/admin/inbox/subscribers' },
 };
 
 interface RecentRow {
-  entity: ContentEntity;
+  entity: ContentEntity | 'member_events' | 'briefings';
   id: string;
   title: string;
   status: string;
@@ -80,18 +86,22 @@ function useRecentlyEdited() {
   return useQuery({
     queryKey: ['recently-edited'],
     queryFn: async () => {
-      const [episodes, reports, archive, sponsors] = await Promise.all([
+      const [episodes, reports, archive, sponsors, events, briefings] = await Promise.all([
         sb.from('episodes').select('id, title, status, updated_at').order('updated_at', { ascending: false }).limit(6),
         sb.from('reports').select('id, title, status, updated_at').order('updated_at', { ascending: false }).limit(6),
         sb.from('archive_items').select('id, title:name, status, updated_at').order('updated_at', { ascending: false }).limit(6),
         sb.from('sponsors').select('id, title:name, status, updated_at').order('updated_at', { ascending: false }).limit(6),
+        sb.from('member_events').select('id, title, status, updated_at').order('updated_at', { ascending: false }).limit(6),
+        sb.from('briefings').select('id, title, status, updated_at').order('updated_at', { ascending: false }).limit(6),
       ]);
-      const tag = (entity: ContentEntity, rows: unknown) => (rows as Array<Omit<RecentRow, 'entity'>>).map((r) => ({ ...r, id: String(r.id), entity }));
+      const tag = (entity: RecentRow['entity'], rows: unknown) => (rows as Array<Omit<RecentRow, 'entity'>>).map((r) => ({ ...r, id: String(r.id), entity }));
       return [
         ...tag('episodes', must(episodes)),
         ...tag('reports', must(reports)),
         ...tag('archive_items', must(archive)),
         ...tag('sponsors', must(sponsors)),
+        ...tag('member_events', must(events)),
+        ...tag('briefings', must(briefings)),
       ]
         .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
         .slice(0, 6);
@@ -126,6 +136,55 @@ function useDraftCounts() {
       const out: Partial<Record<ContentEntity, number>> = {};
       for (const r of rows) out[r.entity] = (out[r.entity] ?? 0) + 1;
       return out;
+    },
+  });
+}
+
+/** Live sessions and briefings by status, for the Content panel. */
+function usePerkCounts() {
+  return useQuery({
+    queryKey: ['perk-counts'],
+    queryFn: async () => {
+      const [events, briefings] = await Promise.all([sb.from('member_events').select('status, starts_at'), sb.from('briefings').select('status')]);
+      const ev = must(events) as Array<{ status: string; starts_at: string }>;
+      const br = must(briefings) as Array<{ status: string }>;
+      const now = Date.now();
+      return {
+        events: { published: ev.filter((e) => e.status === 'published').length, draft: ev.filter((e) => e.status === 'draft').length, upcoming: ev.filter((e) => e.status === 'published' && Date.parse(e.starts_at) > now).length },
+        briefings: { published: br.filter((b) => b.status === 'published').length, draft: br.filter((b) => b.status === 'draft').length },
+      };
+    },
+  });
+}
+
+/** Pledges in the period, split into plans and gifts (the dashboard returns one total). */
+function usePledgeSplit(from: Date, to: Date) {
+  return useQuery({
+    queryKey: ['pledge-split', from.toISOString(), to.toISOString()],
+    queryFn: async () => {
+      const rows = must(await sb.from('support_pledges').select('kind').gte('created_at', from.toISOString()).lt('created_at', to.toISOString())) as Array<{ kind: string }>;
+      const gifts = rows.filter((r) => r.kind === 'donation').length;
+      return { plans: rows.length - gifts, gifts };
+    },
+  });
+}
+
+interface StripeCheck {
+  connected: boolean;
+  webhook: boolean;
+  prices: Array<{ ready: boolean }>;
+}
+
+/** The real card-payment state. Only owners may ask (the check reads the Stripe key), so others get null. */
+function useStripeCheck(owner: boolean) {
+  return useQuery({
+    queryKey: ['stripe-check'],
+    enabled: owner,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await sb.functions.invoke('stripe-setup', { body: { action: 'status' } });
+      if (error || !data) throw error ?? new Error('stripe_check_failed');
+      return data as StripeCheck;
     },
   });
 }
@@ -169,6 +228,9 @@ export function OverviewPage() {
   const config = useSiteConfig();
   const missingAlt = useMissingAlt();
   const drafts = useDraftCounts();
+  const perks = usePerkCounts();
+  const split = usePledgeSplit(from, to);
+  const stripe = useStripeCheck(can('manage_team'));
   const d = dash.data;
   const rangeLabel = range === 'all' ? 'all time' : `the last ${RANGES.find((r) => r.key === range)!.label}`;
 
@@ -187,7 +249,9 @@ export function OverviewPage() {
     fundraising && fundraising.goalCents === null && { text: 'The monthly fundraising goal isn’t set, so the progress bar is hidden.', to: '/admin/site/home', action: 'Set the goal' },
     d && d.episodes_without_media > 0 && { text: `${d.episodes_without_media} published episode${d.episodes_without_media === 1 ? ' has' : 's have'} no video or audio.`, to: '/admin/episodes?status=published', action: 'Review episodes' },
     (missingAlt.data ?? 0) > 0 && { text: `${missingAlt.data} image${missingAlt.data === 1 ? ' is' : 's are'} missing a description for screen readers.`, to: '/admin/media', action: 'Add descriptions' },
-    { text: 'Card payments aren’t connected yet: plans and donations are recorded as pledges, and the team records each payment that arrives.', to: '/admin/memberships', action: 'View memberships' },
+    stripe.data && !stripe.data.connected && { text: 'Card payments aren’t connected: plans and donations are recorded as pledges, and the team records each payment that arrives.', to: '/admin/site/members', action: 'Connect Stripe' },
+    stripe.data && stripe.data.connected && !stripe.data.webhook && { text: 'Stripe is connected but its webhook secret is missing, so card payments won’t reach the site.', to: '/admin/site/members', action: 'Check Stripe' },
+    stripe.data && stripe.data.connected && stripe.data.prices.some((p) => !p.ready) && { text: 'The Supporter and VIP prices aren’t set up in Stripe yet.', to: '/admin/site/members', action: 'Set up the plans' },
     config.data && !config.data.config.membership.enabled && { text: 'Paid plans are closed: visitors can create a free account but can’t join the Supporter or VIP plan yet.', to: '/admin/site/members', action: 'Members & payments' },
   ].filter(Boolean) as Array<{ text: string; to: string; action: string }>;
 
@@ -214,14 +278,15 @@ export function OverviewPage() {
       ) : (
         <>
           <h2 className="sr-only">Submissions in {rangeLabel}</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Metric icon={CalendarCheck} label="Booking & ad requests" value={String(d?.period.booking ?? 0)} to="/admin/inbox/bookings" loading={!d} />
             <Metric icon={Mic} label="Guest requests" value={String(d?.period.guest ?? 0)} to="/admin/inbox/guests" loading={!d} />
-            <Metric icon={HandCoins} label="Pledges" value={String(d?.period.pledges ?? 0)} note={d ? `${formatMoney(d.period.pledged_cents)} pledged (not collected)` : undefined} to="/admin/donations" loading={!d} />
+            <Metric icon={HandCoins} label="Pledges" value={String(d?.period.pledges ?? 0)} note={d ? `${split.data ? `${split.data.plans} plan${split.data.plans === 1 ? '' : 's'} · ${split.data.gifts} gift${split.data.gifts === 1 ? '' : 's'} · ` : ''}${formatMoney(d.period.pledged_cents)} pledged (not collected)` : undefined} to={split.data && split.data.gifts > split.data.plans ? '/admin/donations' : '/admin/memberships'} loading={!d} />
+            <Metric icon={UserRound} label="Accounts created" value={String(d?.period.members ?? 0)} note={d && d.members !== undefined ? `${d.members} outside the team, in total` : undefined} to="/admin/members" loading={!d} />
             <Metric icon={Mail} label="Newsletter sign-ups" value={String(d?.period.newsletter ?? 0)} note={d ? `${d.subscribers} subscribed in total` : undefined} to="/admin/inbox/subscribers" loading={!d} />
             {can('view_releases') && <Metric icon={FileSignature} label="Talent releases signed" value={String(d?.period.releases ?? 0)} to="/admin/inbox/releases" loading={!d} />}
           </div>
-          <p className="mt-2 text-[12px] text-muted-foreground">Counts of form submissions received in {rangeLabel}. The site has no visitor analytics connected.</p>
+          <p className="mt-2 text-[12px] text-muted-foreground">Counts of form submissions and new member accounts in {rangeLabel}. The site has no visitor analytics connected.</p>
         </>
       )}
 
@@ -331,11 +396,13 @@ export function OverviewPage() {
                     </li>
                   );
                 })}
+                <PerkRow to="/admin/live" icon={CalendarClock} label="Live sessions" counts={perks.data?.events} extra={perks.data ? `${perks.data.events.upcoming} upcoming` : undefined} />
+                <PerkRow to="/admin/briefings" icon={ScrollText} label="Briefings" counts={perks.data?.briefings} />
                 <li>
                   <Link to="/admin/media" className="flex items-center gap-3 py-2.5 text-sm hover:text-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <Images className="size-4 text-muted-foreground" aria-hidden="true" />
                     <span className="flex-1 font-medium">Media library</span>
-                    <span className="text-[12px] text-muted-foreground tabular-nums">{d.media} images</span>
+                    <span className="text-[12px] text-muted-foreground tabular-nums">{d.media} files</span>
                   </Link>
                 </li>
               </ul>
@@ -395,6 +462,25 @@ function QuickCreate() {
           <Plus aria-hidden="true" /> Report
         </Link>
       </Button>
+      <Button variant="ghost" size="sm" asChild>
+        <Link to="/admin/briefings/new">
+          <Plus aria-hidden="true" /> Briefing
+        </Link>
+      </Button>
     </div>
+  );
+}
+
+function PerkRow({ to, icon: Icon, label, counts, extra }: Readonly<{ to: string; icon: LucideIcon; label: string; counts?: { published: number; draft: number }; extra?: string }>) {
+  return (
+    <li>
+      <Link to={to} className="flex items-center gap-3 py-2.5 text-sm hover:text-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+        <span className="flex-1 font-medium">{label}</span>
+        <span className="text-[12px] text-muted-foreground tabular-nums">
+          {counts ? `${counts.published} live${counts.draft ? ` · ${counts.draft} draft` : ''}${extra ? ` · ${extra}` : ''}` : '…'}
+        </span>
+      </Link>
+    </li>
   );
 }

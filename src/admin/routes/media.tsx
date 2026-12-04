@@ -9,6 +9,7 @@ import { Button } from '@/admin/components/ui/button';
 import { Input } from '@/admin/components/ui/input';
 import { Label } from '@/admin/components/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/admin/components/ui/sheet';
+import { Switch } from '@/admin/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/admin/components/ui/tabs';
 import { Textarea } from '@/admin/components/ui/textarea';
 import { useAuth } from '@/admin/lib/auth';
@@ -58,6 +59,9 @@ export function MediaPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const source = params.get('source') ?? 'all';
   const kind = params.get('kind') ?? 'all';
+  const visibility = params.get('visibility') ?? 'all';
+  // Videos uploaded while this is on go to the private members-only store (it can't change afterwards).
+  const [membersOnly, setMembersOnly] = useState(false);
   const busy = uploads.some((u) => !u.done && !u.error);
 
   // Large videos take a while: warn before the tab is closed mid-upload.
@@ -83,7 +87,7 @@ export function MediaPage() {
     pageSize: 30,
     search,
     searchColumns: ['file_name', 'alt'],
-    filters: { source: source === 'all' ? undefined : source, kind: kind === 'all' ? undefined : kind },
+    filters: { source: source === 'all' ? undefined : source, kind: kind === 'all' ? undefined : kind, visibility: visibility === 'all' ? undefined : visibility },
     sort: { column: 'created_at', ascending: false },
   });
   const pages = Math.max(1, Math.ceil((list.data?.count ?? 0) / 30));
@@ -99,7 +103,7 @@ export function MediaPage() {
         continue;
       }
       try {
-        await uploadMedia(i.file, '', (p) => setUploads((u) => u.map((x) => (x.key === i.key ? { ...x, progress: p } : x))), kindOfFile(i.file) === 'video' ? i.abort.signal : undefined);
+        await uploadMedia(i.file, '', (p) => setUploads((u) => u.map((x) => (x.key === i.key ? { ...x, progress: p } : x))), kindOfFile(i.file) === 'video' ? i.abort.signal : undefined, { membersOnly });
         setUploads((u) => u.map((x) => (x.key === i.key ? { ...x, progress: 100, done: true } : x)));
         ok += 1;
       } catch (err) {
@@ -149,6 +153,12 @@ export function MediaPage() {
             choose files
           </button>
           . Images: PNG, JPEG, WebP, GIF or AVIF, up to 10 MB. Videos: MP4 (H.264, plays everywhere), WebM or MOV, up to 5 GB. Large videos upload in parts and resume if the connection drops.
+          <div className="mt-3 flex items-center justify-center gap-2 text-left">
+            <Switch id="members-only-upload" checked={membersOnly} onCheckedChange={setMembersOnly} disabled={busy} />
+            <Label htmlFor="members-only-upload" className="font-normal text-muted-foreground">
+              Upload videos as <span className="font-medium text-foreground">members only</span> (stored privately, for members-only episodes; images stay public)
+            </Label>
+          </div>
         </div>
       )}
 
@@ -190,6 +200,13 @@ export function MediaPage() {
               <TabsTrigger value="video">Videos</TabsTrigger>
             </TabsList>
           </Tabs>
+          <Tabs value={visibility} onValueChange={(v) => setParam('visibility', v)}>
+            <TabsList aria-label="Who can see it">
+              <TabsTrigger value="all">Any access</TabsTrigger>
+              <TabsTrigger value="public">Public</TabsTrigger>
+              <TabsTrigger value="members">Members only</TabsTrigger>
+            </TabsList>
+          </Tabs>
           <Tabs value={source} onValueChange={(v) => setParam('source', v)}>
             <TabsList aria-label="Origin">
               <TabsTrigger value="all">Any origin</TabsTrigger>
@@ -218,7 +235,7 @@ export function MediaPage() {
       ) : list.isPending ? (
         <LoadingBlock rows={4} />
       ) : list.data.rows.length === 0 ? (
-        <EmptyState icon={Images} title={search ? 'Nothing matches your search' : 'Nothing here yet'} description={can('upload_media') ? 'Upload images and videos to use them in episodes, reports, sponsors and page settings.' : undefined} />
+        <EmptyState icon={Images} title={search ? 'Nothing matches your search' : kind !== 'all' || source !== 'all' || visibility !== 'all' ? 'Nothing matches these filters' : 'Nothing here yet'} description={kind !== 'all' || source !== 'all' || visibility !== 'all' ? 'Try another type, access or origin.' : can('upload_media') ? 'Upload images and videos to use them in episodes, reports, sponsors and page settings.' : undefined} />
       ) : (
         <>
           <ul className={cn('grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5', list.isFetching && 'opacity-70')}>

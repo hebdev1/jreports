@@ -1,10 +1,11 @@
-import { Archive, AudioLines, Clapperboard, FileText, Film, Handshake, Newspaper, Video } from 'lucide-react';
-import { lazy, Suspense, useEffect } from 'react';
+import { Archive, AudioLines, Clapperboard, FileText, Film, Handshake, ImageIcon, Newspaper, Video } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Controller, useFieldArray, useWatch, type Control, type FieldValues, type Path, type UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 import { FormSection, SelectField, TextAreaField, TextField } from '@/admin/components/form';
 import { ListField } from '@/admin/components/list-field';
-import { MediaField, MediaThumb } from '@/admin/components/media-picker';
+import { MediaField, MediaPickerDialog, MediaThumb } from '@/admin/components/media-picker';
+import { Button } from '@/admin/components/ui/button';
 import { Checkbox } from '@/admin/components/ui/checkbox';
 import { Input } from '@/admin/components/ui/input';
 import { useMediaByIds } from '@/admin/lib/data';
@@ -557,13 +558,30 @@ interface ArchiveRow extends ContentRow {
 function ArchiveFields({ form, disabled }: Readonly<{ form: UseFormReturn<ArchiveForm>; disabled: boolean; isNew: boolean }>) {
   const { control } = form;
   const imageUrl = useWatch({ control, name: 'image_url' });
+  const [picking, setPicking] = useState(false);
   return (
     <FormSection title="Interview">
       <TextField control={control} name="name" label="Guest or title" required max={160} disabled={disabled} />
       <TextField control={control} name="show" label="Show" placeholder="The Talk with James Pierre" max={160} disabled={disabled} />
       <TextField control={control} name="href" label="Link to the interview" required placeholder="https://www.jamespierre.com/…" disabled={disabled} />
       <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
-        <TextField control={control} name="image_url" label="Image link" required placeholder="https://…" disabled={disabled} description="Paste an https image link, e.g. from jamespierre.com." />
+        <div className="grid content-start gap-2">
+          <TextField control={control} name="image_url" label="Image link" required placeholder="https://…" disabled={disabled} description="Paste an https image link (e.g. from jamespierre.com), or choose an uploaded image." />
+          {!disabled && (
+            <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setPicking(true)}>
+              <ImageIcon aria-hidden="true" /> Choose from the media library
+            </Button>
+          )}
+          <MediaPickerDialog
+            open={picking}
+            onOpenChange={setPicking}
+            storageOnly
+            onSelect={(asset) => {
+              form.setValue('image_url', asset.url, { shouldDirty: true, shouldValidate: true });
+              setPicking(false);
+            }}
+          />
+        </div>
         <div className="overflow-hidden rounded-lg border" style={{ aspectRatio: '4 / 3' }}>
           <MediaThumb asset={isHttps(imageUrl ?? '') ? { url: imageUrl, alt: '' } : null} className="size-full" alt="Preview of the image link" />
         </div>

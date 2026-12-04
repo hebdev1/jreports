@@ -36,6 +36,8 @@ export interface NavLeaf {
   permission: Permission;
   badge?: BadgeKey;
   keywords?: string[];
+  /** One line shown on the section's index page (Site, Inbox). */
+  description?: string;
   /** Match only this exact path (used for the Overview). */
   end?: boolean;
 }
@@ -75,10 +77,10 @@ export const NAV: NavGroup[] = [
         title: 'Submissions',
         icon: Inbox,
         children: [
-          { title: 'Booking & ads', to: '/admin/inbox/bookings', icon: CalendarCheck, permission: 'view', badge: 'booking_new', keywords: ['requests', 'events', 'advertising'] },
-          { title: 'Guest requests', to: '/admin/inbox/guests', icon: Mic, permission: 'view', badge: 'guest_new', keywords: ['pitches'] },
-          { title: 'Talent releases', to: '/admin/inbox/releases', icon: FileSignature, permission: 'view_releases', keywords: ['signatures', 'legal'] },
-          { title: 'Subscribers', to: '/admin/inbox/subscribers', icon: Mail, permission: 'view', keywords: ['newsletter', 'briefing', 'emails'] },
+          { title: 'Booking & ads', to: '/admin/inbox/bookings', description: 'Event bookings and advertising requests from the Booking page.', icon: CalendarCheck, permission: 'view', badge: 'booking_new', keywords: ['requests', 'events', 'advertising'] },
+          { title: 'Guest requests', to: '/admin/inbox/guests', description: 'Pitches from people who want to be on the show.', icon: Mic, permission: 'view', badge: 'guest_new', keywords: ['pitches'] },
+          { title: 'Talent releases', to: '/admin/inbox/releases', description: 'Signed talent releases. They hold personal data.', icon: FileSignature, permission: 'view_releases', keywords: ['signatures', 'legal'] },
+          { title: 'Subscribers', to: '/admin/inbox/subscribers', description: 'Briefing and premiere-alert sign-ups, ready to export.', icon: Mail, permission: 'view', keywords: ['newsletter', 'briefing', 'emails'] },
         ],
       },
     ],
@@ -96,12 +98,12 @@ export const NAV: NavGroup[] = [
   {
     label: 'Site',
     items: [
-      { title: 'Homepage', to: '/admin/site/home', icon: House, permission: 'view', keywords: ['sections', 'timeline', 'fundraising', 'story', 'appearances', 'clients'] },
-      { title: 'Header & footer', to: '/admin/site/header', icon: PanelTop, permission: 'view', keywords: ['navigation', 'menu', 'ticker', 'announcement', 'social', 'footer'] },
-      { title: 'Watch & podcast', to: '/admin/site/watch', icon: Tv, permission: 'view', keywords: ['tv', 'channels', 'playlists', 'youtube'] },
-      { title: 'About page', to: '/admin/site/about', icon: UserRound, permission: 'view', keywords: ['bio', 'biography'] },
-      { title: 'Brand & SEO', to: '/admin/site/brand', icon: Palette, permission: 'view', keywords: ['name', 'seo', 'contact', 'images', 'logo'] },
-      { title: 'Members & payments', to: '/admin/site/members', icon: Wallet, permission: 'view', keywords: ['accounts', 'sign up', 'cash app', 'zelle', 'paypal', 'payment details', 'open'] },
+      { title: 'Homepage', to: '/admin/site/home', description: 'Section order, the “Our story” video, fundraising figures and credits.', icon: House, permission: 'view', keywords: ['sections', 'timeline', 'fundraising', 'story', 'appearances', 'clients'] },
+      { title: 'Header & footer', to: '/admin/site/header', description: 'Navigation, the announcement bar, social links and the footer.', icon: PanelTop, permission: 'view', keywords: ['navigation', 'menu', 'ticker', 'announcement', 'social', 'footer'] },
+      { title: 'Watch & podcast', to: '/admin/site/watch', description: 'James Reports TV channels and the podcast playlists.', icon: Tv, permission: 'view', keywords: ['tv', 'channels', 'playlists', 'youtube'] },
+      { title: 'About page', to: '/admin/site/about', description: 'The biography on the About page.', icon: UserRound, permission: 'view', keywords: ['bio', 'biography'] },
+      { title: 'Brand & SEO', to: '/admin/site/brand', description: 'Site name, search-engine text, contact addresses and page images.', icon: Palette, permission: 'view', keywords: ['name', 'seo', 'contact', 'images', 'logo'] },
+      { title: 'Members & payments', to: '/admin/site/members', description: 'Card payments, the paid-plans switch and manual payment details.', icon: Wallet, permission: 'view', keywords: ['accounts', 'sign up', 'cash app', 'zelle', 'paypal', 'payment details', 'open'] },
     ],
   },
   {

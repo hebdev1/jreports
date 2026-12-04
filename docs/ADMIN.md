@@ -229,6 +229,9 @@ The old links `/admin/vip` and `/admin/inbox/pledges` open Memberships and Donat
 | **Site → Watch & podcast** | James Reports TV channels, scrolling headlines, premiere slot · Podcast playlists and the uploads playlist |
 | **Site → About page** | Introduction, biography paragraphs, facts |
 | **Site → Brand & SEO** | Site name, tagline, footer description · default page title and description · booking and advertising emails · **Page images** (home hero, about portrait, booking hero, VIP portrait, guest photo, default episode image) |
+| **Site → Members & payments** | Stripe connection check and “Set up the plans” (owners) · the **Paid plans** switch · Cash App, Zelle and PayPal details shown to members who pay by hand |
+
+The **Site** and **Inbox** breadcrumbs open a short index of their pages.
 
 Each group saves on its own with **Save**. **Defaults** fills in the values the site launched with, and nothing changes until you save. Leave a fundraising figure empty to hide it. Never publish estimates.
 
@@ -351,6 +354,13 @@ Database (see `supabase/migrations/`):
 | `…_admin_add_member` | `admin_add_member`, used by the invite function |
 | `…_supporters_tabs` | `support_pledges.paid_at` (set when a pledge is marked paid), `admin_pledge_summary` for the VIP Club and Donations figures, pending counts per kind for the sidebar badges |
 | `…_episode_video_report_articles` | Videos in the media library (`kind`, public `videos` bucket, 5 GB, MP4/WebM/MOV), `episodes.video_id`, report `body` (TipTap JSON), `image_id`, `author`, SEO fields; image/video fields checked in the database; images inside articles count as "in use" |
+| `…_member_accounts` | `member_profiles` (member number, name, credits choice), the profile trigger on new accounts, newsletter preferences for members, `site_config.membership` |
+| `…_member_plans` | Supporter plan, `pledge_payments` ledger and paid-through dates, `admin_record_payment` / `admin_void_payment` / `admin_set_pledge_status`, member list and detail, members' own membership functions |
+| `…_member_content` | Who can open each episode and report (`access`, early access, `public_at`), teasers for locked items, the private `member-videos` bucket |
+| `…_member_perks` | Live sessions and replies, briefings, `vip_credits()` |
+| `…_stripe_billing` | Stripe customers and processed events, the webhook's `stripe_handle_event` |
+
+The first three migrations (`content_schema`, `submissions`, `seed_design_content`) create the public tables, the website's forms and the launch content.
 
 ---
 
@@ -411,7 +421,7 @@ Free accounts are already open (2026-12-02). A checklist for the day the plans g
 |---|---|
 | First owner account | Done (2026-11-04). Steps 1–3 above still apply |
 | Invitation and reset emails | **Needs SMTP** (step 3). The built-in sender is heavily rate-limited |
-| Member accounts | Built and hidden. Open them in **Site → Members & payments** after the checklist below |
+| Member accounts | Free accounts open to anyone since 2026-12-02. The paid plans open with **Site → Members & payments → Paid plans** after the checklist below |
 | Card payments | Built (Stripe). Need the keys and webhook (setup step 7); until then cards fall back to the team's payment link |
 | VIP briefing by email | The briefing is read in the account; emailing it needs email delivery (SMTP) and a sending service |
 | Legal pages | Drafts in `docs/legal/` for James to review; Stripe live mode needs them published |
