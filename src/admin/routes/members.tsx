@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Copy, Download, Loader2, Search, UserRound } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Copy, Download, Loader2, Plus, Search, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -7,7 +7,10 @@ import { EmptyState, ErrorState, Forbidden, LoadingBlock, Page, PageHeader, Pane
 import { Badge } from '@/admin/components/ui/badge';
 import { Button } from '@/admin/components/ui/button';
 import { Input } from '@/admin/components/ui/input';
+import { Label } from '@/admin/components/ui/label';
+import { Switch } from '@/admin/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/admin/components/ui/table';
+import { Tabs, TabsList, TabsTrigger } from '@/admin/components/ui/tabs';
 import { useAuth } from '@/admin/lib/auth';
 import { downloadCsv, toCsv } from '@/admin/lib/data';
 import { must, toAdminError } from '@/admin/lib/errors';
@@ -36,6 +39,8 @@ interface MemberDetail {
   display_name: string;
   credit_name: string;
   show_in_credits: boolean;
+  /** Set by the team: never shown in the public credits. */
+  credits_blocked?: boolean;
   email: string;
   email_confirmed: boolean;
   created_at: string;
@@ -63,6 +68,9 @@ export function MembersPage() {
   const [search, setSearch] = useState(params.get('q') ?? '');
   const q = params.get('q') ?? '';
   const page = Math.max(1, Number(params.get('page')) || 1);
+  const planParam = params.get('plan');
+  // null = every plan; 0 Free, 1 Supporter, 2 VIP (the plan given by paid time left).
+  const tier = planParam === 'free' ? 0 : planParam === 'supporter' ? 1 : planParam === 'vip' ? 2 : null;
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
@@ -79,8 +87,8 @@ export function MembersPage() {
   }, [search]);
 
   const list = useQuery({
-    queryKey: ['members', q, page],
-    queryFn: async () => must(await sb.rpc('admin_member_list', { p_search: q, p_limit: PAGE_SIZE, p_offset: (page - 1) * PAGE_SIZE })) as MemberRow[],
+    queryKey: ['members', q, page, tier],
+    queryFn: async () => must(await sb.rpc('admin_member_list', { p_search: q, p_limit: PAGE_SIZE, p_offset: (page - 1) * PAGE_SIZE, ...(tier === null ? {} : { p_tier: tier }) })) as MemberRow[],
     placeholderData: (prev) => prev,
     enabled: can('view'),
   });
@@ -96,7 +104,7 @@ export function MembersPage() {
     try {
       const all: MemberRow[] = [];
       for (let offset = 0; ; offset += 200) {
-        const chunk = must(await sb.rpc('admin_member_list', { p_search: q, p_limit: 200, p_offset: offset })) as MemberRow[];
+        const chunk = must(await sb.rpc('admin_member_list', { p_search: q, p_limit: 200, p_offset: offset, ...(tier === null ? {} : { p_tier: tier }) })) as MemberRow[];
         all.push(...chunk);
         if (chunk.length < 200 || all.length >= (chunk[0]?.total ?? 0)) break;
       }
@@ -159,7 +167,24 @@ export function MembersPage() {
           </>
         }
       />
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Tabs
+          value={planParam ?? 'all'}
+          onValueChange={(v) => {
+            const next = new URLSearchParams(params);
+            if (v === 'all') next.delete('plan');
+            else next.set('plan', v);
+            next.delete('page');
+            setParams(next, { replace: true });
+          }}
+        >
+          <TabsList aria-label="Plan">
+            <TabsTrigger value="all">All</TabsTrigger>
+            <TabsTrigger value="vip">VIP</TabsTrigger>
+            <TabsTrigger value="supporter">Supporter</TabsTrigger>
+            <TabsTrigger value="free">Free</TabsTrigger>
+          </TabsList>
+        </Tabs>
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, email or member number" aria-label="Search members" className="pl-8" />
@@ -170,7 +195,7 @@ export function MembersPage() {
       ) : list.isPending ? (
         <LoadingBlock rows={6} />
       ) : rows.length === 0 ? (
-        <EmptyState icon={UserRound} title={q ? 'Nothing matches' : 'No member accounts yet'} description={q ? 'Try another search.' : 'Accounts appear here once people sign up on the website.'} />
+        <EmptyState icon={UserRound} title={q || tier !== null ? 'Nothing matches' : 'No member accounts yet'} description={q || tier !== null ? 'Try another search or plan.' : 'Accounts appear here once people sign up on the website.'} />
       ) : (
         <div className={cn('overflow-hidden rounded-xl border bg-card', list.isFetching && 'opacity-70')}>
           <Table>
@@ -262,7 +287,6 @@ export function MemberPage() {
     ['Email confirmed', m.email_confirmed ? 'Yes' : 'Not yet'],
     ['Joined', formatDateTime(m.created_at)],
     ['Last sign-in', m.last_sign_in_at ? formatDateTime(m.last_sign_in_at) : 'Never'],
-    ['Name in credits', m.show_in_credits ? m.credit_name || m.display_name || '—' : 'No'],
     ...(m.team_role ? ([['Team role', m.team_role]] as Array<[string, React.ReactNode]>) : []),
   ];
 
@@ -273,7 +297,19 @@ export function MemberPage() {
       </Link>
       <PageHeader title={m.display_name || m.email} description="Member account" meta={<TierBadge tier={tier} />} />
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Panel title="Memberships and gifts" description="Open one to record payments or change its status.">
+        <Panel
+          title="Memberships and gifts"
+          description="Open one to record payments or change its status."
+          actions={
+            can('manage_pledges') && (
+              <Button variant="outline" size="sm" asChild>
+                <Link to={`/admin/memberships?new=1&user=${encodeURIComponent(m.user_id)}`}>
+                  <Plus aria-hidden="true" /> Record a membership
+                </Link>
+              </Button>
+            )
+          }
+        >
           {m.pledges.length === 0 ? (
             <p className="text-sm text-muted-foreground">None yet. A free account.</p>
           ) : (
@@ -312,6 +348,67 @@ export function MemberPage() {
           <p className="mt-4 text-[12px] text-muted-foreground">Members change their own name, email and password from their account page. Deleting an account is theirs to do.</p>
         </Panel>
       </div>
+      <div className="mt-6 max-w-2xl">
+        <CreditsPanel member={m} vip={tier === 2} />
+      </div>
     </Page>
+  );
+}
+
+/**
+ * The name VIP members show in the public credits on episode pages. The member
+ * chooses it; the team can correct it or hide it (a hidden name stays hidden
+ * even if the member turns "thank me" back on).
+ */
+function CreditsPanel({ member, vip }: Readonly<{ member: MemberDetail; vip: boolean }>) {
+  const { can } = useAuth();
+  const qc = useQueryClient();
+  const [name, setName] = useState(member.credit_name);
+  const [blocked, setBlocked] = useState(Boolean(member.credits_blocked));
+  const [busy, setBusy] = useState(false);
+  const editable = can('edit_content');
+  const shown = member.show_in_credits && !blocked && vip ? name.trim() || member.display_name : '';
+  const dirty = name !== member.credit_name || blocked !== Boolean(member.credits_blocked);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      must(await sb.rpc('admin_set_member_credit', { p_user: member.user_id, p_credit_name: name.trim(), p_blocked: blocked }));
+      await Promise.all([qc.invalidateQueries({ queryKey: ['member', member.user_id] })]);
+      toast.success(blocked ? 'Hidden from the VIP credits.' : 'Credits name saved.');
+    } catch (err) {
+      toast.error(toAdminError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Panel title="Name in the VIP credits" description="Active VIP members who choose it are thanked by name on every episode page.">
+      <dl className="mb-4 grid gap-x-4 gap-y-2 text-[13px] sm:grid-cols-[160px_1fr]">
+        <dt className="text-muted-foreground">Member’s choice</dt>
+        <dd>{member.show_in_credits ? 'Thank me by name' : 'Don’t show my name'}</dd>
+        <dt className="text-muted-foreground">Shown on the site as</dt>
+        <dd>{shown ? <strong>{shown}</strong> : <span className="text-muted-foreground">{!vip ? 'Nothing: only active VIP members are listed' : blocked ? 'Nothing: hidden by the team' : 'Nothing'}</span>}</dd>
+      </dl>
+      <div className="grid gap-4">
+        <div className="grid gap-1.5">
+          <Label htmlFor="credit-name">Name for the credits</Label>
+          <Input id="credit-name" value={name} maxLength={80} disabled={!editable || busy} placeholder={member.display_name || 'Their account name is used when empty'} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+          <div>
+            <Label htmlFor="credit-blocked">Hide from the credits</Label>
+            <p className="text-[12px] text-muted-foreground">For a name that shouldn’t appear publicly. The member’s own setting doesn’t override it.</p>
+          </div>
+          <Switch id="credit-blocked" checked={blocked} disabled={!editable || busy} onCheckedChange={setBlocked} />
+        </div>
+        {editable && (
+          <Button className="justify-self-start" disabled={!dirty || busy} onClick={() => void save()}>
+            {busy && <Loader2 className="animate-spin" aria-hidden="true" />} Save
+          </Button>
+        )}
+      </div>
+    </Panel>
   );
 }

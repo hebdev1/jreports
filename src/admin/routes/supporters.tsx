@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, CheckCircle2, Copy, Crown, Download, HandHeart, Loader2, Mail, RotateCcw, Search, UserRound, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Ban, CheckCircle2, Copy, Crown, Download, HandHeart, Loader2, Mail, Pencil, Plus, RotateCcw, Search, Trash2, UserRound, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -19,6 +19,7 @@ import { formatDate, formatDateTime, formatMoney, timeAgo } from '@/admin/lib/fo
 import { sb } from '@/admin/lib/supabase';
 import { cn } from '@/admin/lib/utils';
 import { RANGES, rangeBounds, type RangeKey } from './overview';
+import { EditPledgeDialog, NewPledgeDialog, pledgeFormError } from './pledge-forms';
 
 /** The two Supporters pages: memberships (Supporter + VIP plans) and donations. */
 export type PledgeKind = 'membership' | 'donation';
@@ -287,9 +288,28 @@ export function SupportersPage({ kind }: Readonly<{ kind: PledgeKind }>) {
                 {exporting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />} Export CSV
               </Button>
             )}
+            {can('manage_pledges') && (
+              <Button onClick={() => setParam('new', '1')}>
+                <Plus aria-hidden="true" /> {kind === 'donation' ? 'New donation' : 'New membership'}
+              </Button>
+            )}
           </>
         }
       />
+      {can('manage_pledges') && (
+        <NewPledgeDialog
+          type={kind}
+          open={params.get('new') === '1'}
+          userId={params.get('user')}
+          onOpenChange={(o) => {
+            if (o) return;
+            const next = new URLSearchParams(params);
+            next.delete('new');
+            next.delete('user');
+            setParams(next, { replace: true });
+          }}
+        />
+      )}
 
       {summary.isError ? (
         <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
@@ -488,6 +508,8 @@ export function PledgePage({ kind }: Readonly<{ kind: PledgeKind }>) {
   const [busy, setBusy] = useState<string | null>(null);
   const [voiding, setVoiding] = useState<string | null>(null);
   const [voidReason, setVoidReason] = useState('');
+  const [editing, setEditing] = useState(false);
+  const navigate = useNavigate();
 
   const pledge = useQuery({
     queryKey: ['pledge', id],
@@ -595,6 +617,25 @@ export function PledgePage({ kind }: Readonly<{ kind: PledgeKind }>) {
     });
     if (ok) await run('pay', () => sb.rpc('admin_record_payment', { p_pledge: p.id, p_expected_updated_at: p.updated_at, p_note: '' }), `Payment recorded for ${p.reference}`);
   };
+  const removePledge = async () => {
+    const ok = await confirm({
+      title: `Delete ${p.reference}?`,
+      description: 'For a test or spam pledge that never received a payment. It disappears from the lists and figures; the audit log keeps a record. This can’t be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy('delete');
+    try {
+      must(await sb.rpc('admin_delete_pledge', { p_pledge: p.id, p_expected_updated_at: p.updated_at }));
+      await Promise.all(['pledge-summary', 'list', 'dashboard'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+      toast.success(`${p.reference} deleted`);
+      navigate(meta.path, { replace: true });
+    } catch (err) {
+      toast.error(pledgeFormError(err).message);
+      setBusy(null);
+    }
+  };
   const cancel = async () => {
     const ok = await confirm({
       title: `Cancel ${p.reference}?`,
@@ -658,13 +699,21 @@ export function PledgePage({ kind }: Readonly<{ kind: PledgeKind }>) {
           </>
         }
         actions={
-          <Button variant="outline" asChild>
-            <a href={followUpMail(p)}>
-              <Mail aria-hidden="true" /> Email {first}
-            </a>
-          </Button>
+          <>
+            {editable && !stripe && (
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                <Pencil aria-hidden="true" /> Edit details
+              </Button>
+            )}
+            <Button variant="outline" asChild>
+              <a href={followUpMail(p)}>
+                <Mail aria-hidden="true" /> Email {first}
+              </a>
+            </Button>
+          </>
         }
       />
+      {editable && !stripe && <EditPledgeDialog pledge={p} hasPayments={(payments.data ?? []).some((x) => !x.voided_at)} open={editing} onOpenChange={setEditing} onSaved={refresh} />}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="grid content-start gap-6">
@@ -815,6 +864,11 @@ export function PledgePage({ kind }: Readonly<{ kind: PledgeKind }>) {
                   {p.status === 'cancelled' && (
                     <Button variant="outline" onClick={() => void reopen()} disabled={busy !== null}>
                       {busy === 'reopen' ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RotateCcw aria-hidden="true" />} Reopen
+                    </Button>
+                  )}
+                  {payments.isSuccess && payments.data.length === 0 && (
+                    <Button variant="ghost" className="text-muted-foreground hover:text-destructive" onClick={() => void removePledge()} disabled={busy !== null}>
+                      {busy === 'delete' ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />} Delete (test or spam)
                     </Button>
                   )}
                 </div>

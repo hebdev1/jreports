@@ -17,6 +17,8 @@ export interface MemberEvent {
   location: string;
   join_url: string;
   rsvp: boolean;
+  /** Places for replies; null = no limit. */
+  capacity: number | null;
   min_tier: 1 | 2;
 }
 
@@ -49,7 +51,7 @@ function useEvents(client: MemberClient | null | 'error') {
     if (!client || client === 'error') return;
     let alive = true;
     void Promise.all([
-      client.from('member_events').select('id, kind, title, description, starts_at, ends_at, location, join_url, rsvp, min_tier').eq('status', 'published').order('starts_at', { ascending: true }),
+      client.from('member_events').select('id, kind, title, description, starts_at, ends_at, location, join_url, rsvp, capacity, min_tier').eq('status', 'published').order('starts_at', { ascending: true }),
       client.from('member_event_rsvps').select('event_id'),
     ]).then(([ev, rs]) => {
       if (!alive) return;
@@ -118,6 +120,19 @@ function EventCard({ event, client, replied, onChange }: Readonly<{ event: Membe
   const [error, setError] = useState<string | null>(null);
   const live = new Date(event.starts_at).getTime() - Date.now() < 15 * 60 * 1000;
   const started = Date.now() >= new Date(event.starts_at).getTime();
+  // Places left for events with a limit (members can't count the other replies themselves).
+  const [placesLeft, setPlacesLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!event.rsvp || event.capacity === null || event.capacity === undefined) return;
+    let alive = true;
+    void client.rpc('event_places_left', { p_event: event.id }).then(({ data, error: e }) => {
+      if (alive && !e && typeof data === 'number') setPlacesLeft(data);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [client, event.id, event.rsvp, event.capacity, replied]);
+  const full = placesLeft === 0 && !replied;
 
   const toggle = async () => {
     setBusy(true);
@@ -125,7 +140,7 @@ function EventCard({ event, client, replied, onChange }: Readonly<{ event: Membe
     const user = (await client.auth.getUser()).data.user;
     const res = replied ? await client.from('member_event_rsvps').delete().eq('event_id', event.id) : await client.from('member_event_rsvps').insert({ event_id: event.id, user_id: user?.id });
     setBusy(false);
-    if (res.error) return setError('We couldn’t save your reply. Please try again.');
+    if (res.error) return setError(/event_full/.test(res.error.message ?? '') ? 'Sorry, this event is full.' : 'We couldn’t save your reply. Please try again.');
     onChange();
   };
 
@@ -150,11 +165,14 @@ function EventCard({ event, client, replied, onChange }: Readonly<{ event: Membe
         ) : (
           !event.rsvp && <span style={sx('font-size:14px;color:#6B6B6B')}>The join link will appear here before the session.</span>
         )}
-        {event.rsvp && !started && (
+        {event.rsvp && !started && (full ? (
+          <span style={sx('font-size:14px;font-weight:600;color:#4A5578')}>This event is full.</span>
+        ) : (
           <Button type="button" variant={replied ? 'secondary' : 'primary'} busy={busy} onClick={() => void toggle()} aria-pressed={replied}>
             {replied ? 'You’re on the list · Withdraw' : 'I’d like to attend'}
           </Button>
-        )}
+        ))}
+        {event.rsvp && !started && !full && placesLeft !== null && !replied && <span style={sx('font-size:13px;color:#4A5578')}>{placesLeft === 1 ? '1 place left' : `${placesLeft} places left`}</span>}
       </div>
       {event.rsvp && replied && <p style={sx('margin:0;font-size:13px;color:#0E4D2C')}>James’s team will send you the invitation details.</p>}
       <FormAlert message={error} />

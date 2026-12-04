@@ -96,6 +96,18 @@ describe('live sessions', () => {
     await waitFor(() => expect(db.calls).toContainEqual({ table: 'member_event_rsvps', method: 'insert', args: [{ event_id: 'e2', user_id: 'user-1' }] }));
   });
 
+  it('says when an event with limited places is full', async () => {
+    db.tables.membership = [VIP_ROW];
+    db.tables.member_events = [
+      { id: 'e3', kind: 'event', title: 'Book launch', description: '', starts_at: new Date(Date.now() + 3 * 86_400_000).toISOString(), ends_at: null, location: 'Miami', join_url: '', rsvp: true, capacity: 1, min_tier: 2 },
+    ];
+    renderAt('/account/live');
+    expect(await screen.findByRole('heading', { name: 'Book launch' })).toBeInTheDocument();
+    // event_places_left answers 0 in this stand-in.
+    expect(await screen.findByText('This event is full.')).toBeInTheDocument();
+    expect(inMain().queryByRole('button', { name: 'I’d like to attend' })).not.toBeInTheDocument();
+  });
+
   it('tells a free member it is a VIP benefit', async () => {
     renderAt('/account/live');
     expect(await screen.findByText(/Live sessions are a VIP Club benefit/)).toBeInTheDocument();

@@ -123,6 +123,8 @@ export interface AdminEvent {
   location: string;
   join_url: string;
   rsvp: boolean;
+  /** How many members can ask to attend; null = no limit. */
+  capacity: number | null;
   min_tier: 1 | 2;
   status: 'draft' | 'published';
   updated_at: string;
@@ -238,7 +240,7 @@ export function EventsPage() {
   );
 }
 
-const emptyEvent = (): Omit<AdminEvent, 'id' | 'updated_at'> => ({ kind: 'premiere', title: '', description: '', starts_at: '', ends_at: null, location: '', join_url: '', rsvp: false, min_tier: 2, status: 'draft' });
+const emptyEvent = (): Omit<AdminEvent, 'id' | 'updated_at'> => ({ kind: 'premiere', title: '', description: '', starts_at: '', ends_at: null, location: '', join_url: '', rsvp: false, capacity: null, min_tier: 2, status: 'draft' });
 
 export function EventPage() {
   const { id = 'new' } = useParams();
@@ -267,7 +269,7 @@ export function EventPage() {
   const e = existing.data;
   if (e && loadedFor !== `${e.id}:${e.updated_at}`) {
     setLoadedFor(`${e.id}:${e.updated_at}`);
-    setForm({ kind: e.kind, title: e.title, description: e.description, starts_at: e.starts_at, ends_at: e.ends_at, location: e.location, join_url: e.join_url, rsvp: e.rsvp, min_tier: e.min_tier, status: e.status });
+    setForm({ kind: e.kind, title: e.title, description: e.description, starts_at: e.starts_at, ends_at: e.ends_at, location: e.location, join_url: e.join_url, rsvp: e.rsvp, capacity: e.capacity ?? null, min_tier: e.min_tier, status: e.status });
     setDirty(false);
   }
 
@@ -290,7 +292,7 @@ export function EventPage() {
     if (form.join_url && !/^https:\/\/\S+$/.test(form.join_url.trim())) return toast.error('Use an https:// join link.');
     setBusy(true);
     try {
-      const row = { ...form, title: form.title.trim(), description: form.description.trim(), location: form.location.trim(), join_url: form.join_url.trim(), status };
+      const row = { ...form, title: form.title.trim(), description: form.description.trim(), location: form.location.trim(), join_url: form.join_url.trim(), capacity: form.rsvp ? form.capacity : null, status };
       if (isNew) {
         const created = must(await sb.from('member_events').insert(row).select('id').single()) as { id: string };
         setDirty(false);
@@ -390,6 +392,23 @@ export function EventPage() {
             </div>
             <Switch id="ev-rsvp" checked={form.rsvp} onCheckedChange={(v) => set('rsvp', v)} />
           </div>
+          {form.rsvp && (
+            <Field id="ev-capacity" label="Places" hint="Replies stop once this many members have asked to attend. Leave empty for no limit.">
+              <Input
+                id="ev-capacity"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={100000}
+                className="sm:w-40"
+                value={form.capacity ?? ''}
+                onChange={(ev) => {
+                  const n = ev.target.value === '' ? null : Math.max(1, Math.min(100000, Math.floor(Number(ev.target.value))));
+                  set('capacity', Number.isFinite(n as number) || n === null ? n : null);
+                }}
+              />
+            </Field>
+          )}
         </fieldset>
         {can('edit_content') && (
           <div className="flex flex-wrap items-center gap-2">
@@ -425,7 +444,7 @@ export function EventPage() {
         {!can('publish') && <p className="text-[12px] text-muted-foreground">Editors save drafts; an admin publishes them to members.</p>}
       </form>
       {!isNew && form.rsvp && (
-        <Panel className="mt-6" title={`Replies${rsvps.data ? ` (${rsvps.data.length})` : ''}`} description="Members who asked to attend.">
+        <Panel className="mt-6" title={`Replies${rsvps.data ? ` (${rsvps.data.length}${form.capacity ? ` of ${form.capacity}` : ''})` : ''}`} description={form.capacity && rsvps.data && rsvps.data.length >= form.capacity ? 'Full: members can no longer ask to attend.' : 'Members who asked to attend.'}>
           {rsvps.isPending ? (
             <LoadingBlock rows={2} />
           ) : rsvps.isError ? (
@@ -440,7 +459,30 @@ export function EventPage() {
                     <Link to={`/admin/members/${r.user_id}`} className="font-medium underline-offset-4 hover:underline">
                       {r.display_name || r.email} <span className="font-normal text-muted-foreground">{r.member_no}</span>
                     </Link>
-                    <span className="text-muted-foreground">{timeAgo(r.replied_at)}</span>
+                    <span className="flex items-center gap-2 text-muted-foreground">
+                      {timeAgo(r.replied_at)}
+                      {can('edit_content') && (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Remove ${r.display_name || r.email}'s reply`}
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={async () => {
+                            const ok = await confirm({ title: `Remove ${r.display_name || r.email}?`, description: 'Their reply is deleted and the place frees up. Tell them yourself: the site doesn’t send a message.', confirmLabel: 'Remove', destructive: true });
+                            if (!ok) return;
+                            try {
+                              must(await sb.from('member_event_rsvps').delete().eq('event_id', id).eq('user_id', r.user_id).select('event_id'));
+                              await rsvps.refetch();
+                              toast.success('Reply removed.');
+                            } catch (err) {
+                              toast.error(toAdminError(err).message);
+                            }
+                          }}
+                        >
+                          <Trash2 aria-hidden="true" />
+                        </Button>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -606,6 +648,11 @@ export function BriefingAdminPage() {
   const save = async (ev?: FormEvent, status = form.status) => {
     ev?.preventDefault();
     if (!form.title.trim()) return toast.error('Give the briefing a title.');
+    // A published letter has no separate draft: saving changes what members read at once, so ask first.
+    if (!isNew && b?.status === 'published' && status === 'published') {
+      const ok = await confirm({ title: 'Change the published letter?', description: 'Members who open it see the new version right away. To work on it quietly, unpublish it first and publish again when it’s ready.', confirmLabel: 'Save changes' });
+      if (!ok) return;
+    }
     if (form.body !== null && !isRichDoc(form.body)) return toast.error('The letter couldn’t be read. Reload and try again.');
     setBusy(true);
     try {
@@ -729,6 +776,7 @@ export function BriefingAdminPage() {
           </div>
         )}
         {!can('publish') && <p className="text-[12px] text-muted-foreground">Editors save drafts; an admin publishes them to members.</p>}
+        {can('publish') && form.status === 'published' && <p className="text-[12px] text-muted-foreground">This letter is published: saving changes it for members right away. The editor shows it the way members read it.</p>}
       </form>
     </Page>
   );

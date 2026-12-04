@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { subscribeNewsletter } from '../lib/api';
 import { useConfig, useSiteConfig } from '../lib/content';
+import { hasText } from '../lib/richtext';
+import { LEGAL_PATHS } from '../lib/siteConfig';
 import { sx } from '../lib/sx';
 import { withHandle } from '../lib/format';
 import { useSubmit } from '../lib/useSubmit';
@@ -231,20 +233,33 @@ function Footer() {
         <span>
           © {new Date().getFullYear()} {cfg.brand.siteName}. All rights reserved.
         </span>
-        <span style={sx('display:flex;gap:20px')}>
-          {cfg.footer.privacyUrl ? (
+        <span style={sx('display:flex;gap:20px;flex-wrap:wrap')}>
+          {hasText(cfg.legal.privacy.body) ? (
+            <Link to={LEGAL_PATHS.privacy} className="h-pink-text" style={{ color: '#8E9AC0' }}>
+              Privacy
+            </Link>
+          ) : cfg.footer.privacyUrl ? (
             <a href={cfg.footer.privacyUrl} target="_blank" rel="noopener noreferrer" className="h-pink-text" style={{ color: '#8E9AC0' }}>
               Privacy
             </a>
           ) : (
             <span>Privacy</span>
           )}
-          {cfg.footer.termsUrl ? (
+          {hasText(cfg.legal.terms.body) ? (
+            <Link to={LEGAL_PATHS.terms} className="h-pink-text" style={{ color: '#8E9AC0' }}>
+              Terms
+            </Link>
+          ) : cfg.footer.termsUrl ? (
             <a href={cfg.footer.termsUrl} target="_blank" rel="noopener noreferrer" className="h-pink-text" style={{ color: '#8E9AC0' }}>
               Terms
             </a>
           ) : (
             <span>Terms</span>
+          )}
+          {hasText(cfg.legal.refunds.body) && (
+            <Link to={LEGAL_PATHS.refunds} className="h-pink-text" style={{ color: '#8E9AC0' }}>
+              Refunds
+            </Link>
           )}
         </span>
       </div>

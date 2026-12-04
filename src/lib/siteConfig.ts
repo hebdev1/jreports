@@ -1,3 +1,4 @@
+import type { RichDoc } from './richtext';
 // Shape of the site_config documents shared by the public site and the admin.
 // DEFAULT_CONFIG equals the values seeded in supabase/migrations/*_admin_seed.sql;
 // the public site only uses it for the header/footer while settings load, or
@@ -67,7 +68,18 @@ export interface SiteConfig {
   membership: { enabled: boolean };
   /** Where members send manual payments (shown in their account). Empty = not offered. */
   payments: { cashapp: string; zelle: string; paypal: string; note: string };
+  /** Terms, privacy and refund pages written in the admin; a page without a body isn't linked. */
+  legal: Record<LegalKey, LegalPage>;
 }
+
+export type LegalKey = 'terms' | 'privacy' | 'refunds';
+export interface LegalPage {
+  title: string;
+  /** 'YYYY-MM-DD', or '' when not set. */
+  updatedOn: string;
+  body: RichDoc | null;
+}
+export const LEGAL_PATHS: Record<LegalKey, string> = { terms: '/terms', privacy: '/privacy', refunds: '/refunds' };
 export type ConfigKey = keyof SiteConfig;
 
 export const UPLOADS_PLAYLIST = 'UUXOdc4wPeeSxOOVakrf9wlg';
@@ -162,6 +174,11 @@ export const DEFAULT_CONFIG: SiteConfig = {
   images: {},
   membership: { enabled: false },
   payments: { cashapp: '', zelle: '', paypal: '', note: '' },
+  legal: {
+    terms: { title: 'Terms of use', updatedOn: '', body: null },
+    privacy: { title: 'Privacy policy', updatedOn: '', body: null },
+    refunds: { title: 'Refund policy', updatedOn: '', body: null },
+  },
 };
 
 /** Merges stored documents over the defaults, key by key. */
