@@ -312,7 +312,10 @@ export function RichTextEditor({
     },
     onUpdate: ({ editor: e }) => {
       const next = e.isEmpty ? null : (e.getJSON() as RichDoc);
-      last.current = JSON.stringify(next);
+      const json = JSON.stringify(next);
+      // Updates that change nothing (e.g. switching editable on) must not mark the form as edited.
+      if (json === last.current) return;
+      last.current = json;
       onChange(next);
     },
   });
@@ -327,7 +330,7 @@ export function RichTextEditor({
   }, [value, editor]);
 
   useEffect(() => {
-    editor?.setEditable(!disabled);
+    editor?.setEditable(!disabled, false);
   }, [editor, disabled]);
 
   const counts = useEditorState({
