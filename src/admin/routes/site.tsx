@@ -29,7 +29,7 @@ const NAV_HREF = /^(\/[A-Za-z0-9/_?=&#-]*|https:\/\/\S+)$/;
 const DirtyContext = createContext<(key: string, dirty: boolean) => void>(() => {});
 
 /** One unsaved-changes guard for a page holding several settings forms. */
-function SettingsPage({ title, description, children }: Readonly<{ title: string; description: string; children: ReactNode }>) {
+export function SettingsPage({ title, description, children }: Readonly<{ title: string; description: string; children: ReactNode }>) {
   usePageTitle(title);
   const [dirty, setDirty] = useState<Record<string, boolean>>({});
   const report = useCallback((key: string, d: boolean) => setDirty((s) => (s[key] === d ? s : { ...s, [key]: d })), []);
@@ -67,7 +67,7 @@ interface ConfigFormProps<K extends ConfigKey, F extends FieldValues> {
   id?: string;
 }
 
-function ConfigForm<K extends ConfigKey, F extends FieldValues>({ configKey, title, description, schema, toForm, fromForm, children, viewOnSite, id }: Readonly<ConfigFormProps<K, F>>) {
+export function ConfigForm<K extends ConfigKey, F extends FieldValues>({ configKey, title, description, schema, toForm, fromForm, children, viewOnSite, id }: Readonly<ConfigFormProps<K, F>>) {
   const { can } = useAuth();
   const confirm = useConfirm();
   const report = useContext(DirtyContext);
@@ -826,9 +826,9 @@ function AboutFields({ form, disabled }: Readonly<{ form: UseFormReturn<z.infer<
   );
 }
 
-export function AboutSettingsPage() {
+export function AboutSettingsPage({ extra }: Readonly<{ extra?: ReactNode }>) {
   return (
-    <SettingsPage title="About page" description="James Pierre’s biography. The portrait is under Brand & SEO → Page images; award and gallery photos are part of the page design.">
+    <SettingsPage title="About page" description="James Pierre’s biography and the awards band. The portrait is under Brand & SEO → Page images; award and gallery photos are part of the page design.">
       <ConfigForm
         configKey="about"
         title="Biography"
@@ -839,6 +839,7 @@ export function AboutSettingsPage() {
       >
         {(form, disabled) => <AboutFields form={form} disabled={disabled} />}
       </ConfigForm>
+      {extra}
       <p className="text-sm text-muted-foreground">
         To change the portrait, go to{' '}
         <Link to="/admin/site/brand#page-images" className="font-medium text-foreground underline underline-offset-4">

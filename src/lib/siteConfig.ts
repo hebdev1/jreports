@@ -70,6 +70,28 @@ export interface SiteConfig {
   payments: { cashapp: string; zelle: string; paypal: string; note: string };
   /** Terms, privacy and refund pages written in the admin; a page without a body isn't linked. */
   legal: Record<LegalKey, LegalPage>;
+  /** Booking page copy. The three service photos stay with the design, in this order. */
+  booking: {
+    services: Array<{ kicker: string; title: string; body: string; items: string[] }>;
+    adProducts: Array<{ tag: string; title: string; body: string; spec: string }>;
+    reachTitle: string;
+    reachText: string;
+    /** The three figures beside the hero photo. */
+    stats: Array<{ value: string; label: string }>;
+  };
+  /** Support (donate) page: what gifts pay for, and the preset amounts in dollars. */
+  support: { uses: Array<{ title: string; text: string }>; amounts: number[] };
+  /** VIP Club page: benefits, the plan comparison and the FAQ (while plans are open / closed). */
+  vip: {
+    benefits: Array<{ title: string; text: string }>;
+    compare: Array<{ label: string; free: boolean; supporter: boolean; vip: boolean }>;
+    faq: Array<{ q: string; a: string }>;
+    faqPledge: Array<{ q: string; a: string }>;
+  };
+  /** About page awards band (the photos stay with the design). */
+  awards: { title: string; text: string; stats: Array<{ value: string; label: string }> };
+  /** One-line introductions under page titles. */
+  intros: { episodes: string; podcast: string; archive: string };
 }
 
 export type LegalKey = 'terms' | 'privacy' | 'refunds';
@@ -178,6 +200,99 @@ export const DEFAULT_CONFIG: SiteConfig = {
     terms: { title: 'Terms of use', updatedOn: '', body: null },
     privacy: { title: 'Privacy policy', updatedOn: '', body: null },
     refunds: { title: 'Refund policy', updatedOn: '', body: null },
+  },
+  booking: {
+    services: [
+      {
+        kicker: 'Event hosting',
+        title: 'Master of ceremonies',
+        body: 'Galas, award ceremonies, conferences and festivals, run on time and on script, with seamless switches between languages.',
+        items: ['Galas & award nights', 'Conferences & panels', 'Cultural festivals', 'Nonprofit fundraisers'],
+      },
+      {
+        kicker: 'Public appearances',
+        title: 'Keynotes & appearances',
+        body: 'Motivational talks, moderated conversations and guest appearances for schools, companies and community organizations.',
+        items: ['Keynote & motivational talks', 'Panel moderation', 'School & university visits', 'Red carpet & media appearances'],
+      },
+      {
+        kicker: 'Sponsored coverage',
+        title: 'Sponsored reports',
+        body: 'Field reporting and produced segments about your event, launch or initiative, published on James Reports and labeled as sponsored.',
+        items: ['On-site event coverage', 'Produced feature segments', 'Interview packages', 'Multilingual cut-downs for social'],
+      },
+    ],
+    adProducts: [
+      { tag: 'YouTube · Audio', title: 'Episode sponsor', body: 'A host-read message at the open and mid-point of an episode, recorded by James in the language of the episode.', spec: 'Pre-roll 30s · Mid-roll 60s' },
+      { tag: 'Multi-episode', title: 'Series presenting partner', body: 'Exclusive "presented by" billing across a themed series, such as immigration explainers or election coverage.', spec: '4–8 episodes · Logo on screen' },
+      { tag: 'Newsletter', title: 'Briefing placement', body: 'A single sponsor slot in the weekly James Reports briefing, delivered in the subscriber’s chosen language.', spec: 'Logo, 60 words, one link' },
+      { tag: 'YouTube · Instagram · Facebook', title: 'Shorts & social', body: 'Vertical video integrations produced with James for short-form feeds.', spec: '15–60s vertical · Up to 3 cuts' },
+      { tag: 'Public service', title: 'Community PSA', body: 'Announcements for public health, legal aid, census and civic participation. Reduced rates for nonprofits.', spec: '30s spot · Four languages' },
+      { tag: 'Branded content', title: 'Custom production', body: 'Commercials and campaigns produced by James and his team, drawing on more than 1,000 spots to date.', spec: 'Script, shoot, edit, deliver' },
+    ],
+    reachTitle: 'Reach the Haitian diaspora, in its own languages',
+    reachText: 'James Reports reaches Haitian and Caribbean audiences across the United States, Canada, France and Haiti, with Spanish-speaking viewers across South Florida.',
+    stats: [
+      { value: '4×', label: 'Emmy Award winner' },
+      { value: '4', label: 'Languages on stage' },
+      { value: '1,000+', label: 'Commercials produced' },
+    ],
+  },
+  support: {
+    uses: [
+      { title: 'Field reporting', text: 'Travel to Haiti and across South Florida to cover the stories where they happen.' },
+      { title: 'Four languages', text: 'Interviews and reports in English, Français, Kreyòl and Español.' },
+      { title: 'Production', text: 'Cameras, editing and the people who put each episode together.' },
+    ],
+    amounts: [5, 15, 25, 50, 100, 250],
+  },
+  vip: {
+    benefits: [
+      { title: 'Early access on the site', text: 'Watch new episodes on jamesreports.com up to 72 hours before they’re public.' },
+      { title: 'A seat at podcast premieres', text: 'A members-only link in your account to join each premiere live with James, with your questions answered on air.' },
+      { title: 'Monthly live Q&A with James', text: 'A private video session every month to ask about the stories, the guests and what comes next.' },
+      { title: 'No sponsor messages on the site', text: 'Read and watch on jamesreports.com without sponsor messages.' },
+      { title: 'Exclusive VIP content', text: 'Members-only episodes, extended cuts and reports, on the site.' },
+      { title: 'Priority event invitations', text: 'First invitations to galas, live tapings and events James hosts.' },
+      { title: 'The VIP briefing', text: 'A members-only letter from James, published in your account.' },
+      { title: 'Your name in the credits', text: 'Choose to be thanked by name on the episodes you help fund.' },
+    ],
+    compare: [
+      { label: 'Episodes, reports and James Reports TV', free: true, supporter: true, vip: true },
+      { label: 'The weekly briefing by email', free: true, supporter: true, vip: true },
+      { label: 'No sponsor messages on the site', free: false, supporter: true, vip: true },
+      { label: 'Early access on the site', free: false, supporter: false, vip: true },
+      { label: 'Premieres and the monthly live Q&A', free: false, supporter: false, vip: true },
+      { label: 'Exclusive content and extended cuts', free: false, supporter: false, vip: true },
+      { label: 'Priority event invitations', free: false, supporter: false, vip: true },
+      { label: 'Name in episode credits', free: false, supporter: false, vip: true },
+    ],
+    faq: [
+      { q: 'When do I get early access?', a: 'New episodes unlock on jamesreports.com for VIP members up to 72 hours before the public release. Sign in to your account to watch them.' },
+      { q: 'How do premieres work?', a: 'Before each premiere, the members-only link appears in your account under Live. James takes VIP questions live during the show.' },
+      { q: 'Can I cancel anytime?', a: 'Yes, from your account. You keep VIP access until the end of the month you paid for.' },
+      { q: 'Is my membership tax-deductible?', a: 'No. James Reports is an independent media company, so memberships are not charitable donations.' },
+    ],
+    faqPledge: [
+      { q: 'What happens after I sign up?', a: 'James’s team emails you to set up your monthly payment. Your VIP benefits start once the first payment is confirmed.' },
+      { q: 'Can I cancel anytime?', a: 'Yes. Contact the team to cancel. You keep VIP access until the end of the month you paid for.' },
+      { q: 'Is my membership tax-deductible?', a: 'No. James Reports is an independent media company, so memberships are not charitable donations.' },
+    ],
+  },
+  awards: {
+    title: 'Four-time Emmy Award winner',
+    text: 'Honored by the National Academy of Television Arts & Sciences, Suncoast Chapter, alongside multiple Davey, Telly and Communicator awards over two decades in radio and television.',
+    stats: [
+      { value: '4×', label: 'Emmy Awards' },
+      { value: 'Davey', label: 'Multiple awards' },
+      { value: 'Telly', label: 'Multiple awards' },
+      { value: 'Communicator', label: 'Multiple awards' },
+    ],
+  },
+  intros: {
+    episodes: 'Long-form interviews on immigration, politics, Haiti and the diaspora. Every episode premieres on YouTube and is available here as audio.',
+    podcast: 'Exclusive interviews and in-depth reporting on immigration, politics, Haiti and the Haitian community worldwide. New episodes premiere on YouTube.',
+    archive: 'Interviews from The Talk with James Pierre, WPBT2, PBS Miami and MDC-TV.',
   },
 };
 

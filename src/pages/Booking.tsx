@@ -13,31 +13,11 @@ import { AUDIENCES, BUDGETS, hasErrors, REQUEST_TYPES, validateBooking, type Boo
 
 type Tab = 'events' | 'ads';
 
-const SERVICES: Array<{ img: string; alt: string; pos?: string; kicker: string; title: string; body: string; items: string[] }> = [
-  {
-    img: 'event-hosting-floor.jpg', alt: 'James Pierre hosting on the dance floor at the FowenNurses gala', kicker: 'Event hosting', title: 'Master of ceremonies',
-    body: 'Galas, award ceremonies, conferences and festivals, run on time and on script, with seamless switches between languages.',
-    items: ['Galas & award nights', 'Conferences & panels', 'Cultural festivals', 'Nonprofit fundraisers'],
-  },
-  {
-    img: 'event-stage-gold.jpg', alt: 'James Pierre speaking on stage in a gold jacket', kicker: 'Public appearances', title: 'Keynotes & appearances',
-    body: 'Motivational talks, moderated conversations and guest appearances for schools, companies and community organizations.',
-    items: ['Keynote & motivational talks', 'Panel moderation', 'School & university visits', 'Red carpet & media appearances'],
-  },
-  {
-    img: 'james-field.png', pos: '50% 15%', alt: 'James Pierre reporting in the field with a James Reports microphone', kicker: 'Sponsored coverage', title: 'Sponsored reports',
-    body: 'Field reporting and produced segments about your event, launch or initiative, published on James Reports and labeled as sponsored.',
-    items: ['On-site event coverage', 'Produced feature segments', 'Interview packages', 'Multilingual cut-downs for social'],
-  },
-];
-
-const AD_PRODUCTS: Array<[string, string, string, string]> = [
-  ['YouTube · Audio', 'Episode sponsor', 'A host-read message at the open and mid-point of an episode, recorded by James in the language of the episode.', 'Pre-roll 30s · Mid-roll 60s'],
-  ['Multi-episode', 'Series presenting partner', 'Exclusive "presented by" billing across a themed series, such as immigration explainers or election coverage.', '4–8 episodes · Logo on screen'],
-  ['Newsletter', 'Briefing placement', 'A single sponsor slot in the weekly James Reports briefing, delivered in the subscriber’s chosen language.', 'Logo, 60 words, one link'],
-  ['YouTube · Instagram · Facebook', 'Shorts & social', 'Vertical video integrations produced with James for short-form feeds.', '15–60s vertical · Up to 3 cuts'],
-  ['Public service', 'Community PSA', 'Announcements for public health, legal aid, census and civic participation. Reduced rates for nonprofits.', '30s spot · Four languages'],
-  ['Branded content', 'Custom production', 'Commercials and campaigns produced by James and his team, drawing on more than 1,000 spots to date.', 'Script, shoot, edit, deliver'],
+// The service photos stay with the design, in this order; their text comes from Site → Page copy.
+const SERVICE_PHOTOS: Array<{ img: string; alt: string; pos?: string }> = [
+  { img: 'event-hosting-floor.jpg', alt: 'James Pierre hosting on the dance floor at the FowenNurses gala' },
+  { img: 'event-stage-gold.jpg', alt: 'James Pierre speaking on stage in a gold jacket' },
+  { img: 'james-field.png', pos: '50% 15%', alt: 'James Pierre reporting in the field with a James Reports microphone' },
 ];
 
 const mediaKit = (adsEmail: string) => `mailto:${adsEmail}?subject=${encodeURIComponent('Media kit request')}`;
@@ -91,11 +71,7 @@ export default function Booking() {
               </button>
             </div>
             <dl className="stat-3" style={sx('display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:rgba(247,248,252,0.14);border-top:1px solid rgba(247,248,252,0.14);margin:12px 0 0')}>
-              {[
-                ['4×', 'Emmy Award winner', 'padding:20px 20px 0 0'],
-                ['4', 'Languages on stage', 'padding:20px 20px 0'],
-                ['1,000+', 'Commercials produced', 'padding:20px 0 0 20px'],
-              ].map(([n, l, pad]) => (
+              {cfg.booking.stats.slice(0, 3).map(({ value: n, label: l }, i, all) => [n, l, i === 0 ? 'padding:20px 20px 0 0' : i === all.length - 1 ? 'padding:20px 0 0 20px' : 'padding:20px 20px 0'] as const).map(([n, l, pad]) => (
                 <div key={l} style={sx('background:#081230;display:flex;flex-direction:column-reverse;' + pad)}>
                   <dt style={sx('font-size:13px;color:#C3CCE6;margin-top:6px')}>{l}</dt>
                   <dd className="stat-num" style={sx("margin:0;font-family:'Oswald',sans-serif;font-size:34px;font-weight:700;line-height:1")}>{n}</dd>
@@ -153,6 +129,7 @@ export default function Booking() {
 }
 
 function EventServices() {
+  const { cfg } = useConfig();
   return (
     <section aria-labelledby="svc-title" className="wrap" style={sx('max-width:1320px;margin:0 auto;padding:80px 32px')}>
       <div style={sx('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px 56px;align-items:end;margin-bottom:44px')}>
@@ -162,10 +139,10 @@ function EventServices() {
         <p style={sx('margin:0;font-size:17px;line-height:1.6;color:#4A5578')}>From galas in Miami to classrooms in the Caribbean, James brings two decades of live broadcast experience to every room.</p>
       </div>
       <div style={sx('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px')}>
-        {SERVICES.map((s) => (
-          <article key={s.title} style={sx('background:#FFFFFF;border-radius:20px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.07);display:flex;flex-direction:column')}>
+        {cfg.booking.services.slice(0, SERVICE_PHOTOS.length).map((s, i) => (
+          <article key={i} style={sx('background:#FFFFFF;border-radius:20px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.07);display:flex;flex-direction:column')}>
             <div style={sx('position:relative;aspect-ratio:4/3;background:#DDE3F0')}>
-              <Img src={s.img} alt={s.alt} position={s.pos} sizes="(max-width: 900px) 100vw, 420px" />
+              <Img src={SERVICE_PHOTOS[i].img} alt={SERVICE_PHOTOS[i].alt} position={SERVICE_PHOTOS[i].pos} sizes="(max-width: 900px) 100vw, 420px" />
             </div>
             <div className="card-pad" style={sx('padding:28px;display:flex;flex-direction:column;gap:14px;flex:1')}>
               <span style={sx(EYEBROW + ';color:#D21034')}>{s.kicker}</span>
@@ -188,16 +165,17 @@ function EventServices() {
 }
 
 function AdProducts() {
-  const { contact } = useConfig().cfg;
+  const { cfg } = useConfig();
+  const { contact } = cfg;
   return (
     <section aria-labelledby="ads-title" className="wrap" style={sx('max-width:1320px;margin:0 auto;padding:80px 32px')}>
       <div style={sx('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px 56px;align-items:end;margin-bottom:44px')}>
         <h2 id="ads-title" style={sx("margin:0;font-family:'Playfair Display',serif;font-size:clamp(34px,4vw,54px);font-weight:700;letter-spacing:-0.02em;line-height:1.05")}>
-          Reach the Haitian diaspora, in its own languages
+          {cfg.booking.reachTitle}
         </h2>
         <div style={sx('display:flex;flex-direction:column;gap:16px;align-items:flex-start')}>
           <p style={sx('margin:0;font-size:17px;line-height:1.6;color:#4A5578')}>
-            James Reports reaches Haitian and Caribbean audiences across the United States, Canada, France and Haiti, with Spanish-speaking viewers across South Florida.
+            {cfg.booking.reachText}
           </p>
           <a href={mediaKit(contact.adsEmail)} className="press h-navy" style={sx('background:#0B1F5C;color:#FFFFFF;border:0;border-radius:999px;padding:14px 22px;font-size:14px;font-weight:600;cursor:pointer')}>
             Request the media kit<span className="sr-only"> by email</span>
@@ -205,8 +183,8 @@ function AdProducts() {
         </div>
       </div>
       <div style={sx('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px')}>
-        {AD_PRODUCTS.map(([tag, title, body, spec], i) => (
-          <article key={title} className="h-blue-border card-pad" style={sx('background:#FFFFFF;border:1px solid #E4E8F2;border-radius:12px;padding:28px;display:flex;flex-direction:column;gap:12px')}>
+        {cfg.booking.adProducts.map(({ tag, title, body, spec }, i) => (
+          <article key={i} className="h-blue-border card-pad" style={sx('background:#FFFFFF;border:1px solid #E4E8F2;border-radius:12px;padding:28px;display:flex;flex-direction:column;gap:12px')}>
             <div style={sx('display:flex;justify-content:space-between;align-items:center;gap:12px')}>
               <span aria-hidden="true" style={sx("font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;color:#D21034;letter-spacing:0.08em")}>{String(i + 1).padStart(2, '0')}</span>
               <span style={sx(EYEBROW + ';color:#6B6B6B;text-align:right')}>{tag}</span>

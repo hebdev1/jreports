@@ -55,11 +55,11 @@ export default function About() {
             <div style={sx('display:flex;flex-direction:column;gap:14px')}>
               <span style={sx(EYEBROW + ';color:#FF8A9B')}>Awards &amp; recognition</span>
               <h2 id="awards-title" style={sx("margin:0;font-family:'Playfair Display',serif;font-size:clamp(38px,4.6vw,64px);font-weight:700;letter-spacing:-0.02em;line-height:1")}>
-                Four-time Emmy Award winner
+                {cfg.awards.title}
               </h2>
             </div>
             <p style={sx("margin:0;font-family:'Lora',serif;font-size:18px;line-height:1.6;color:#C3CCE6")}>
-              Honored by the National Academy of Television Arts &amp; Sciences, Suncoast Chapter, alongside multiple Davey, Telly and Communicator awards over two decades in radio and television.
+              {cfg.awards.text}
             </p>
           </div>
           <div style={sx('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px')}>
@@ -79,12 +79,7 @@ export default function About() {
             ))}
           </div>
           <dl style={sx('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));border-top:1px solid rgba(247,248,252,0.14);margin:0')}>
-            {[
-              ['4×', 'Emmy Awards', '#FF8A9B'],
-              ['Davey', 'Multiple awards', '#FFFFFF'],
-              ['Telly', 'Multiple awards', '#FFFFFF'],
-              ['Communicator', 'Multiple awards', '#FFFFFF'],
-            ].map(([n, l, color]) => (
+            {cfg.awards.stats.map(({ value, label }, i) => [value, label, i === 0 ? '#FF8A9B' : '#FFFFFF'] as const).map(([n, l, color]) => (
               <div key={n} style={sx('padding:22px 20px 0 0;display:flex;flex-direction:column-reverse;gap:6px')}>
                 <dt style={sx('font-size:14px;color:#C3CCE6')}>{l}</dt>
                 <dd style={{ ...sx(stat), margin: 0, color }}>{n}</dd>

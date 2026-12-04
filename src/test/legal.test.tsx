@@ -51,6 +51,16 @@ describe('legal pages', () => {
     expect(within(footer).queryByRole('link', { name: 'Refunds' })).not.toBeInTheDocument();
   });
 
+  it('uses the page copy saved in the admin', async () => {
+    const config = structuredClone(DEFAULT_CONFIG);
+    config.vip = { ...config.vip, benefits: [{ title: 'Backstage passes', text: 'Meet the guests after the taping.' }] };
+    config.intros = { ...config.intros, archive: 'Twenty years of interviews.' };
+    vi.mocked(api.fetchSiteConfig).mockResolvedValue({ config, media: {} });
+    renderAt('/vip');
+    expect(await screen.findByRole('heading', { name: 'Backstage passes' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Early access on the site' })).not.toBeInTheDocument();
+  });
+
   it('says a page is being written until it has text', async () => {
     withLegal({});
     renderAt('/privacy');

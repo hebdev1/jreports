@@ -16,46 +16,6 @@ export const VIP_PRICE_CENTS = 4599;
 // Only what a VIP member actually gets on jamesreports.com and in their
 // account. YouTube's own ads, a private audio feed and transcripts aren't
 // promised: the site can't deliver them.
-const BENEFITS: Array<[string, string]> = [
-  ['Early access on the site', 'Watch new episodes on jamesreports.com up to 72 hours before they’re public.'],
-  ['A seat at podcast premieres', 'A members-only link in your account to join each premiere live with James, with your questions answered on air.'],
-  ['Monthly live Q&A with James', 'A private video session every month to ask about the stories, the guests and what comes next.'],
-  ['No sponsor messages on the site', 'Read and watch on jamesreports.com without sponsor messages.'],
-  ['Exclusive VIP content', 'Members-only episodes, extended cuts and reports, on the site.'],
-  ['Priority event invitations', 'First invitations to galas, live tapings and events James hosts.'],
-  ['The VIP briefing', 'A members-only letter from James, published in your account.'],
-  ['Your name in the credits', 'Choose to be thanked by name on the episodes you help fund.'],
-];
-
-type Mark = '✓' | '—';
-const COMPARE: Array<[string, Mark, Mark, Mark]> = [
-  ['Episodes, reports and James Reports TV', '✓', '✓', '✓'],
-  ['The weekly briefing by email', '✓', '✓', '✓'],
-  ['No sponsor messages on the site', '—', '✓', '✓'],
-  ['Early access on the site', '—', '—', '✓'],
-  ['Premieres and the monthly live Q&A', '—', '—', '✓'],
-  ['Exclusive content and extended cuts', '—', '—', '✓'],
-  ['Priority event invitations', '—', '—', '✓'],
-  ['Name in episode credits', '—', '—', '✓'],
-];
-
-function faq(accounts: boolean): Array<[string, string]> {
-  const tax: [string, string] = ['Is my membership tax-deductible?', 'No. James Reports is an independent media company, so memberships are not charitable donations.'];
-  if (!accounts) {
-    return [
-      ['What happens after I sign up?', 'James’s team emails you to set up your monthly payment. Your VIP benefits start once the first payment is confirmed.'],
-      ['Can I cancel anytime?', 'Yes. Contact the team to cancel. You keep VIP access until the end of the month you paid for.'],
-      tax,
-    ];
-  }
-  return [
-    ['When do I get early access?', 'New episodes unlock on jamesreports.com for VIP members up to 72 hours before the public release. Sign in to your account to watch them.'],
-    ['How do premieres work?', 'Before each premiere, the members-only link appears in your account under Live. James takes VIP questions live during the show.'],
-    ['Can I cancel anytime?', 'Yes, from your account. You keep VIP access until the end of the month you paid for.'],
-    tax,
-  ];
-}
-
 /** What happens next for each payment method. No payment is taken on the site. */
 export const METHOD_NOTES: Record<PaymentMethod, string> = {
   Card: 'James’s team will email you a secure card payment link for your $45.99 monthly membership.',
@@ -143,8 +103,8 @@ export default function Vip() {
           <p style={sx('margin:0;font-size:17px;line-height:1.6;color:#4A5578')}>Members see and hear it before anyone else, join the conversation live and get closer to the reporting.</p>
         </div>
         <ol style={sx('display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:20px;list-style:none;margin:0;padding:0')}>
-          {BENEFITS.map(([t, d], i) => (
-            <li key={t} className="h-lift card-pad" style={sx('background:#FFFFFF;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,0.07);padding:28px;display:flex;flex-direction:column;gap:12px;transition:transform 250ms ease-out')}>
+          {cfg.vip.benefits.map(({ title: t, text: d }, i) => (
+            <li key={i} className="h-lift card-pad" style={sx('background:#FFFFFF;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,0.07);padding:28px;display:flex;flex-direction:column;gap:12px;transition:transform 250ms ease-out')}>
               <span aria-hidden="true" style={sx("font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;letter-spacing:0.08em;color:#D21034")}>{String(i + 1).padStart(2, '0')}</span>
               <h3 style={sx("margin:0;font-family:'Playfair Display',serif;font-size:23px;font-weight:700;line-height:1.2")}>{t}</h3>
               <p style={sx('margin:0;font-size:15px;line-height:1.55;color:#4A5578')}>{d}</p>
@@ -178,7 +138,7 @@ export default function Vip() {
                 </tr>
               </thead>
               <tbody>
-                {COMPARE.map(([label, free, sup, vip]) => (
+                {cfg.vip.compare.map((row) => [row.label, row.free ? '✓' : '—', row.supporter ? '✓' : '—', row.vip ? '✓' : '—'] as const).map(([label, free, sup, vip]) => (
                   <tr key={label}>
                     <th scope="row" style={sx('padding:16px 12px 16px 0;border-top:1px solid #E4E8F2;font-size:15px;color:#0B1F5C;text-align:left;font-weight:400')}>{label}</th>
                     {(accounts ? [free, sup] : [free]).map((v, i) => (
@@ -189,7 +149,7 @@ export default function Vip() {
                     ))}
                     <td style={sx('padding:16px 12px;border-top:1px solid #F5C9D1;text-align:center;font-size:15px;font-weight:700;color:#D21034;background:#FDECEF')}>
                       <span aria-hidden="true">{vip}</span>
-                      <span className="sr-only">Included</span>
+                      <span className="sr-only">{vip === '✓' ? 'Included' : 'Not included'}</span>
                     </td>
                   </tr>
                 ))}
@@ -232,7 +192,7 @@ export default function Vip() {
               <span>$45.99</span>
             </div>
           </div>
-          <Faq items={faq(accounts)} />
+          <Faq items={(accounts ? cfg.vip.faq : cfg.vip.faqPledge).map((x) => [x.q, x.a] as [string, string])} />
         </div>
         {accounts ? <VipJoin /> : <VipForm name={name} setName={setName} onJoined={setReference} />}
       </section>

@@ -227,8 +227,9 @@ The old links `/admin/vip` and `/admin/inbox/pledges` open Memberships and Donat
 | **Site → Homepage** | Section order and visibility · highlight figures · "Our story" video · coverage timeline · Credits ("appeared on" / "produced for") · Fundraising figures |
 | **Site → Header & footer** | Header links (also the footer's Explore column) · announcement bar · social links · footer languages line and Privacy/Terms links |
 | **Site → Watch & podcast** | James Reports TV channels, scrolling headlines, premiere slot · Podcast playlists and the uploads playlist |
-| **Site → About page** | Introduction, biography paragraphs, facts |
+| **Site → About page** | Introduction, biography paragraphs, facts · the awards band (heading, text, figures) |
 | **Site → Brand & SEO** | Site name, tagline, footer description · default page title and description · booking and advertising emails · **Page images** (home hero, about portrait, booking hero, VIP portrait, guest photo, default episode image) |
+| **Site → Page copy** | Booking page (three services, figures beside the photo, advertising heading, text and products) · Support page (where the money goes, preset amounts) · VIP Club page (benefits, plan comparison, FAQ while plans are open and while closed) · introductions on Episodes, Podcast and Archive. Photos stay with the page design |
 | **Site → Legal pages** | Terms of use, privacy policy and refund policy, shown at `/terms`, `/privacy` and `/refunds`. The footer links a page once it has text; until then it uses the Privacy/Terms links from Header & footer, if any |
 | **Site → Members & payments** | Stripe connection check and “Set up the plans” (owners) · the **Paid plans** switch · Cash App, Zelle and PayPal details shown to members who pay by hand |
 
@@ -360,6 +361,7 @@ Database (see `supabase/migrations/`):
 | `…_member_content` | Who can open each episode and report (`access`, early access, `public_at`), teasers for locked items, the private `member-videos` bucket |
 | `…_member_perks` | Live sessions and replies, briefings, `vip_credits()` |
 | `…_stripe_billing` | Stripe customers and processed events, the webhook's `stripe_handle_event` |
+| `…_page_copy` | Settings keys `booking`, `support`, `vip`, `awards`, `intros` (checked in the database; empty until a page is saved, so the site keeps its launch text) |
 | `…_admin_phase2` | Memberships and donations recorded, corrected or deleted by hand (`admin_create_pledge`, `admin_update_pledge`, `admin_delete_pledge`; deleting only without any payment) · team control of VIP credit names (`credits_blocked`, `admin_set_member_credit`) · places on live sessions (`capacity`, a locked count on replies, editors remove replies, `event_places_left`) · members list by plan · the `legal` settings key |
 
 The first three migrations (`content_schema`, `submissions`, `seed_design_content`) create the public tables, the website's forms and the launch content.

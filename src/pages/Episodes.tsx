@@ -2,7 +2,7 @@ import { useSearchParams } from 'react-router';
 import { EpisodeRow, H1 } from '../components/blocks';
 import { MembersOnlyStrip } from '../components/MembersDoor';
 import { EYEBROW, LoadError, Skeleton } from '../components/ui';
-import { useEpisodes } from '../lib/content';
+import { useConfig, useEpisodes } from '../lib/content';
 import { sx } from '../lib/sx';
 import { chip, LANG_NAMES } from '../lib/theme';
 import { LANG_CODES, TOPICS, type Episode, type LangCode, type Topic } from '../lib/types';
@@ -17,6 +17,7 @@ export function filterEpisodes(list: Episode[], topic: string | null, lang: stri
 
 export default function Episodes() {
   useTitle('Episodes');
+  const { cfg } = useConfig();
   const episodes = useEpisodes();
   const [params, setParams] = useSearchParams();
   const topic = params.get('topic');
@@ -41,7 +42,7 @@ export default function Episodes() {
         Episodes
       </h1>
       <p style={sx("margin:0 0 40px;font-family:'Lora',serif;font-size:19px;color:#4A5578;max-width:620px;line-height:1.55")}>
-        Long-form interviews on immigration, politics, Haiti and the diaspora. Every episode premieres on YouTube and is available here as audio.
+        {cfg.intros.episodes}
       </p>
       <div style={sx('display:flex;flex-direction:column;gap:14px;margin-bottom:40px;padding-bottom:28px;border-bottom:1px solid #CDD4E6')}>
         <div role="group" aria-labelledby="f-topic" style={sx('display:flex;gap:8px;flex-wrap:wrap;align-items:center')}>

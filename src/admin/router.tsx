@@ -9,6 +9,7 @@ import { AuditPage } from './routes/audit';
 import { ForgotPasswordPage, LoginPage, ResetPasswordPage } from './routes/auth';
 import { InboxPage } from './routes/inbox';
 import { LegalSettingsPage } from './routes/legal';
+import { AwardsForm, PageCopySettingsPage } from './routes/copy';
 import { MediaPage } from './routes/media';
 import { NotFoundPage } from './routes/not-found';
 import { OverviewPage } from './routes/overview';
@@ -118,7 +119,8 @@ export const adminRoutes: RouteObject[] = [
               { path: 'home', handle: { crumb: 'Homepage' }, element: <HomeSettingsPage /> },
               { path: 'header', handle: { crumb: 'Header & footer' }, element: <HeaderSettingsPage /> },
               { path: 'watch', handle: { crumb: 'Watch & podcast' }, element: <WatchSettingsPage /> },
-              { path: 'about', handle: { crumb: 'About page' }, element: <AboutSettingsPage /> },
+              { path: 'about', handle: { crumb: 'About page' }, element: <AboutSettingsPage extra={<AwardsForm />} /> },
+              { path: 'copy', handle: { crumb: 'Page copy' }, element: <PageCopySettingsPage /> },
               { path: 'brand', handle: { crumb: 'Brand & SEO' }, element: <BrandSettingsPage /> },
               { path: 'members', handle: { crumb: 'Members & payments' }, element: <MembersSettingsPage /> },
               { path: 'legal', handle: { crumb: 'Legal pages' }, element: <LegalSettingsPage /> },

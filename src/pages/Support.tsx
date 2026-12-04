@@ -14,12 +14,6 @@ import { hasErrors, MAX_PLEDGE_CENTS, validatePledge, type Errors, type PaymentM
 
 // Gifts carry no perks: the plans (Supporter, VIP) are sold on the VIP Club
 // page and in the member's account, where their benefits are delivered.
-const USES = [
-  ['Field reporting', 'Travel to Haiti and across South Florida to cover the stories where they happen.'],
-  ['Four languages', 'Interviews and reports in English, Français, Kreyòl and Español.'],
-  ['Production', 'Cameras, editing and the people who put each episode together.'],
-];
-const AMOUNTS = [5, 15, 25, 50, 100, 250];
 const METHODS: PaymentMethod[] = ['Card', 'PayPal', 'Cash App', 'Zelle'];
 
 /** Amount in cents from the preset or the free-text field (whole dollars only, as in the design). */
@@ -33,11 +27,12 @@ export default function Support() {
   const [params] = useSearchParams();
   const initial = Number(params.get('amount'));
   const { cfg } = useConfig();
+  const amounts = cfg.support.amounts;
   const member = useMember();
   const accountEmail = member.status === 'signed_in' ? member.user.email : null;
   const [freq, setFreq] = useState<'monthly' | 'once'>('monthly');
-  const [amount, setAmount] = useState(() => (Number.isInteger(initial) && initial > 0 ? (AMOUNTS.includes(initial) ? initial : 0) : 25));
-  const [custom, setCustom] = useState(() => (Number.isInteger(initial) && initial > 0 && !AMOUNTS.includes(initial) ? String(initial) : ''));
+  const [amount, setAmount] = useState(() => (Number.isInteger(initial) && initial > 0 ? (amounts.includes(initial) ? initial : 0) : amounts.includes(25) ? 25 : (amounts[0] ?? 25)));
+  const [custom, setCustom] = useState(() => (Number.isInteger(initial) && initial > 0 && !amounts.includes(initial) ? String(initial) : ''));
   const [method, setMethod] = useState<PaymentMethod>('Card');
   const [email, setEmail] = useState('');
   const [coverFees, setCoverFees] = useState(true);
@@ -88,7 +83,7 @@ export default function Support() {
         </h1>
         <p style={sx("margin:0;font-family:'Lora',serif;font-size:19px;line-height:1.6;color:#4A5578")}>Every dollar goes to field reporting, travel, four-language translation and production. James Reports carries no corporate owners.</p>
         <ul style={sx('list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px')}>
-          {USES.map(([t, d]) => (
+          {cfg.support.uses.map(({ title: t, text: d }) => (
             <li key={t} style={sx('background:#FFFFFF;border:1px solid #E4E8F2;border-radius:12px;padding:20px 24px;display:flex;flex-direction:column;gap:6px')}>
               <span style={sx("font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:#0B1F5C")}>{t}</span>
               <span style={sx('font-size:14px;line-height:1.5;color:#4A5578')}>{d}</span>
@@ -136,7 +131,7 @@ export default function Support() {
               ))}
             </div>
             <ChipGroup label="Amount" labelCss="position:absolute;left:-10000px" wrapCss="display:flex;flex-direction:column;gap:10px" rowCss="display:grid;grid-template-columns:repeat(3,1fr);gap:10px" error={errors.amountCents}>
-              {AMOUNTS.map((v) => (
+              {amounts.map((v) => (
                 <Chip
                   key={v}
                   on={!custom && amount === v}

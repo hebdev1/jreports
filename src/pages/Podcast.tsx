@@ -12,7 +12,7 @@ export default function Podcast() {
   useTitle('The podcast');
   const openSubscribe = useOpenSubscribe();
   // Playlists are set in the admin (Site → Watch & podcast).
-  const { podcast } = useConfig().cfg;
+  const { podcast, intros } = useConfig().cfg;
   const channel = useChannelUrl();
   const LISTS: Array<[string, string]> = podcast.playlists.map((p) => [p.id, p.label]);
   const [chosen, setList] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export default function Podcast() {
             </div>
             <div style={sx('display:flex;flex-direction:column;gap:18px;align-items:flex-start')}>
               <p style={sx("margin:0;font-family:'Lora',serif;font-size:19px;line-height:1.55;color:#C3CCE6")}>
-                Exclusive interviews and in-depth reporting on immigration, politics, Haiti and the Haitian community worldwide. New episodes premiere on YouTube.
+                {intros.podcast}
               </p>
               <div style={sx('display:flex;gap:10px;flex-wrap:wrap')}>
                 <a href={channel} target="_blank" rel="noopener noreferrer" className="press h-red" style={sx('background:#D21034;color:#FFFFFF;border-radius:999px;padding:14px 22px;font-size:14px;font-weight:600')}>

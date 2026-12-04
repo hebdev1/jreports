@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { ArchiveCard, H1 } from '../components/blocks';
 import { AccessBadge, MembersOnlyStrip } from '../components/MembersDoor';
 import { EYEBROW, LoadError, Skeleton } from '../components/ui';
-import { useArchive, useReports } from '../lib/content';
+import { useArchive, useConfig, useReports } from '../lib/content';
 import { shortDate } from '../lib/format';
 import { sx } from '../lib/sx';
 import { useTitle } from '../lib/useTitle';
@@ -61,6 +61,7 @@ export function Reports() {
 
 export function Archive() {
   useTitle('The archive');
+  const { cfg } = useConfig();
   const archive = useArchive();
   return (
     <section aria-labelledby="arc-title" className="wrap" style={sx('max-width:1320px;margin:0 auto;padding:72px 32px 96px')}>
@@ -68,7 +69,7 @@ export function Archive() {
       <h1 id="arc-title" style={sx(H1)}>
         The archive
       </h1>
-      <p style={sx("margin:0 0 40px;font-family:'Lora',serif;font-size:19px;color:#4A5578;max-width:620px;line-height:1.55")}>Interviews from The Talk with James Pierre, WPBT2, PBS Miami and MDC-TV.</p>
+      <p style={sx("margin:0 0 40px;font-family:'Lora',serif;font-size:19px;color:#4A5578;max-width:620px;line-height:1.55")}>{cfg.intros.archive}</p>
       <div style={sx('display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:28px 20px')}>
         {archive.status === 'loading' && <Skeleton count={8} css="aspect-ratio:4/4" />}
         {archive.status === 'error' && <LoadError message="We couldn’t load the archive." onRetry={archive.retry} />}
