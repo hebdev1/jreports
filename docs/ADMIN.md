@@ -30,9 +30,9 @@ Invitation and team password emails send people to `/admin/reset-password`. Memb
 
 ### 2. Public sign-up (member accounts)
 
-The site has free member accounts (`/account`). They stay hidden until **Site → Members → "Open member accounts"** is switched on, so keep sign-up **off** until you are ready to open them.
+The site has free member accounts (`/account`). Since 2026-12-02 anyone can create one and sign in: the header always shows **Sign in**, and the sign-in page offers **Create a free account**. The switch in **Site → Members & payments** now opens only the **paid plans** (Supporter and VIP).
 
-When you open them, set in **Authentication**:
+Set in **Authentication**:
 
 | Setting | Value |
 |---|---|
@@ -309,8 +309,8 @@ Every part of the public site, and where it is managed. *Fixed in code* means it
 | About | Intro, paragraphs, facts: **About page**. Portrait: **Page images** | Awards section copy and photos, gallery (design photo set) |
 | Booking | Hero photo: **Page images**. Clients: **Credits**. Emails: **Brand & SEO → Contact**. Requests: **Inbox → Booking & ads** | Service cards, ad products, how-it-works, gala gallery, stats strip (design copy and photos) |
 | Support (donate) | Gifts: **Donations**. Card gifts: Stripe (setup step 7) | Amounts and copy. No perks: plans are on the VIP Club page |
-| VIP Club | Portrait: **Page images**. Sign-ups: **Memberships**. Shows the Supporter plan and joins through an account once **Members & payments → Member accounts** is on | Benefits list (only what the site delivers), comparison table, FAQ |
-| Account (`/account/…`) | Plans: **Memberships**. Payment details: **Members & payments**. Live: **Live sessions**. Letters: **Briefings** | Page layout; hidden until member accounts are opened |
+| VIP Club | Portrait: **Page images**. Sign-ups: **Memberships**. Shows the Supporter plan and joins through an account once **Members & payments → Paid plans** is on | Benefits list (only what the site delivers), comparison table, FAQ |
+| Account (`/account/…`) | Plans: **Memberships**. Payment details: **Members & payments**. Live: **Live sessions**. Letters: **Briefings** | Page layout; free accounts open to anyone, plans hidden until **Paid plans** is on |
 | Locked items | Title and picture from the item; door copy | Shown to visitors whose plan doesn't open the item |
 | Guest request | Requests: **Inbox → Guest requests** | Copy |
 | Talent release | Signatures: **Inbox → Talent releases** (admins) | Legal text is versioned in code (`terms_version`), on purpose |
@@ -393,17 +393,17 @@ Run on 2026-11-03 against the live project. Everything below was actually run.
 
 ---
 
-## Before opening member accounts
+## Before opening the paid plans
 
-A checklist for the day accounts and plans go public. Each item is in the setup steps above.
+Free accounts are already open (2026-12-02). A checklist for the day the plans go public; each item is in the setup steps above.
 
-1. **Email delivery (SMTP)** is set up (step 3). Without it, new members never get their confirmation link.
+1. **Email delivery (SMTP)** is set up (step 3). Without it, new members never get their confirmation link: this one already matters, because sign-up is open.
 2. **Sign-up settings** (step 2): sign-up on, confirm email on, secure email change on, anonymous sign-ins off, minimum password length 10, leaked password protection on.
 3. **Redirect URLs** include `/account/**` for the production address (step 1).
 4. **Manual payment details** are filled in (Site → Members & payments), or the team is ready to email payment details.
 5. **Card payments** are connected and tested in test mode (step 7), or you accept that cards go through emailed links for now.
 6. **Legal pages** (terms, privacy, refunds) are reviewed and linked in **Header & footer → Footer**.
-7. Turn on **Site → Members & payments → Open member accounts**. “Sign in” appears in the header, the VIP page joins through an account, and the Supporter plan appears.
+7. Turn on **Site → Members & payments → Open the Supporter and VIP plans**. The VIP page joins through an account, the Supporter plan appears, and members can choose a plan from their account.
 
 ## Known limits and blockers
 

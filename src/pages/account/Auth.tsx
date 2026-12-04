@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { Field, FormAlert, Skeleton } from '../../components/ui';
-import { useConfig } from '../../lib/content';
+import { Field, FormAlert } from '../../components/ui';
 import { linkError, waitSeconds } from '../../lib/authLinks';
 import { Captcha, CAPTCHA_SITE_KEY, type CaptchaHandle } from '../../lib/captcha';
 import { safeNext, useMember } from '../../lib/member/session';
 import { sx } from '../../lib/sx';
 import { useTitle } from '../../lib/useTitle';
 import { memberAuthMessage, PASSWORD_MIN, validateEmail, validatePassword } from './messages';
-import { AuthCard, BTN_QUIET, Button, ClientUnavailable, Notice, TextLink, useMemberClient, useNoIndex } from './ui';
+import { AuthCard, BTN_QUIET, BTN_SECONDARY, Button, ClientUnavailable, Notice, TextLink, useMemberClient, useNoIndex } from './ui';
 
 const RESEND_SECONDS = 60;
 
@@ -40,7 +39,6 @@ function useCaptcha() {
 export function SignIn() {
   useTitle('Sign in');
   useNoIndex();
-  const { cfg } = useConfig();
   const member = useMember();
   const client = useMemberClient();
   const navigate = useNavigate();
@@ -90,14 +88,6 @@ export function SignIn() {
     <AuthCard
       title="Sign in"
       intro="Your James Reports account: your plan, live sessions and settings."
-      footer={
-        cfg.membership.enabled ? (
-          <>
-            New here?{' '}
-            <TextLink to={`/account/sign-up${next !== '/account' ? `?next=${encodeURIComponent(next)}` : ''}`}>Create a free account</TextLink>
-          </>
-        ) : undefined
-      }
     >
       {client === 'error' && <ClientUnavailable />}
       {(location.state as { deleted?: boolean } | null)?.deleted && <Notice tone="success">Your account was deleted.</Notice>}
@@ -118,6 +108,12 @@ export function SignIn() {
           Forgot your password?
         </Link>
       </form>
+      <div style={sx('display:flex;flex-direction:column;gap:12px;border-top:1px solid #E4E8F2;padding-top:20px')}>
+        <p style={sx('margin:0;font-size:14px;color:#4A5578;text-align:center')}>New to James Reports?</p>
+        <Link to={`/account/sign-up${next !== '/account' ? `?next=${encodeURIComponent(next)}` : ''}`} className="press h-invert" style={sx(BTN_SECONDARY)}>
+          Create a free account
+        </Link>
+      </div>
     </AuthCard>
   );
 }
@@ -127,29 +123,6 @@ export function SignIn() {
 export function SignUp() {
   useTitle('Create your account');
   useNoIndex();
-  const { cfg, status } = useConfig();
-  const member = useMember();
-  const [params] = useSearchParams();
-  // Someone already signed in goes where they were heading, as before.
-  if (member.status === 'signed_in') return <Navigate to={safeNext(params.get('next'))} replace />;
-  if (status === 'loading') {
-    return (
-      <AuthCard title="Create your account">
-        <Skeleton count={3} css="height:48px" />
-      </AuthCard>
-    );
-  }
-  if (!cfg.membership.enabled) {
-    return (
-      <AuthCard title="Accounts open soon" footer={<TextLink to="/account/sign-in">Already have an account? Sign in</TextLink>}>
-        <Notice>Free James Reports accounts aren’t open yet. Please check back soon.</Notice>
-      </AuthCard>
-    );
-  }
-  return <SignUpForm />;
-}
-
-function SignUpForm() {
   const member = useMember();
   const client = useMemberClient();
   const navigate = useNavigate();

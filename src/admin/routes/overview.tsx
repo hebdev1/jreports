@@ -188,7 +188,7 @@ export function OverviewPage() {
     d && d.episodes_without_media > 0 && { text: `${d.episodes_without_media} published episode${d.episodes_without_media === 1 ? ' has' : 's have'} no video or audio.`, to: '/admin/episodes?status=published', action: 'Review episodes' },
     (missingAlt.data ?? 0) > 0 && { text: `${missingAlt.data} image${missingAlt.data === 1 ? ' is' : 's are'} missing a description for screen readers.`, to: '/admin/media', action: 'Add descriptions' },
     { text: 'Card payments aren’t connected yet: plans and donations are recorded as pledges, and the team records each payment that arrives.', to: '/admin/memberships', action: 'View memberships' },
-    config.data && !config.data.config.membership.enabled && { text: 'Member accounts are closed: visitors can’t sign up or join a plan on the site yet.', to: '/admin/site/members', action: 'Members & payments' },
+    config.data && !config.data.config.membership.enabled && { text: 'Paid plans are closed: visitors can create a free account but can’t join the Supporter or VIP plan yet.', to: '/admin/site/members', action: 'Members & payments' },
   ].filter(Boolean) as Array<{ text: string; to: string; action: string }>;
 
   return (

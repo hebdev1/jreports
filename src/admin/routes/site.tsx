@@ -542,18 +542,18 @@ export function MembersSettingsPage() {
       <StripePanel />
       <ConfigForm
         configKey="membership"
-        title="Member accounts"
+        title="Paid plans"
         description={
           <>
-            While this is off, nobody sees “Sign in”, plans or member pages on the site (the pages still work for testing). Before turning it on, finish the setup in the admin guide: email delivery (SMTP), sign-up settings and the redirect addresses. Without email delivery, new members never receive their confirmation link.
+            Anyone can create a free account and sign in. While this is off, the Supporter and VIP plans stay hidden: free members see “Paid plans open soon” and the VIP page keeps its request form. Before turning it on, fill in the manual payment details below (and connect Stripe for cards). New members only receive their confirmation link once email delivery (SMTP) is set up.
           </>
         }
         schema={membershipSchema}
         toForm={(v) => v}
         fromForm={(f) => ({ enabled: f.enabled })}
-        viewOnSite="/account/sign-up"
+        viewOnSite="/vip"
       >
-        {(form, disabled) => <SwitchField control={form.control} name="enabled" label="Open member accounts and plans on the website" disabled={disabled} />}
+        {(form, disabled) => <SwitchField control={form.control} name="enabled" label="Open the Supporter and VIP plans on the website" disabled={disabled} />}
       </ConfigForm>
       <ConfigForm
         configKey="payments"

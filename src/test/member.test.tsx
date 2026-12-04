@@ -164,18 +164,17 @@ describe('header account entry', () => {
     expect(links[0]).toHaveAttribute('href', '/account/sign-in');
   });
 
-  it('offers a new account on the sign-in page only once accounts are open', async () => {
+  it('offers a free account on the sign-in page, even while the plans are closed', async () => {
     resetMemberForTests({ settled: true });
-    renderAt('/account/sign-in');
+    renderAt('/account/sign-in?next=%2Fvip');
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Create a free account' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Create a free account' })).toHaveAttribute('href', '/account/sign-up?next=%2Fvip');
   });
 
-  it('keeps the sign-up form closed until accounts open', async () => {
+  it('lets anyone open the sign-up form while the plans are closed', async () => {
     resetMemberForTests({ settled: true });
     renderAt('/account/sign-up');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Accounts open soon' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Create my free account' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Create my free account' })).toBeInTheDocument();
   });
 
   it('shows the account to a signed-in member even before accounts open', async () => {
