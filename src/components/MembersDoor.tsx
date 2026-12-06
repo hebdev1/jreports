@@ -1,9 +1,8 @@
 import { Link } from 'react-router';
-import { useConfig, useTeasers } from '../lib/content';
+import { useConfig, useTeasers, useTopicColor } from '../lib/content';
 import { dayOf } from '../lib/format';
 import { useMember } from '../lib/member/session';
 import { sx } from '../lib/sx';
-import { TOPIC_COVERS } from '../lib/theme';
 import type { Access, Teaser } from '../lib/types';
 import { useTitle } from '../lib/useTitle';
 import { EYEBROW } from './ui';
@@ -73,6 +72,7 @@ export function MembersOnlyStrip({ entity }: Readonly<{ entity: Teaser['entity']
 export function MembersDoor({ teaser }: Readonly<{ teaser: Teaser }>) {
   const member = useMember();
   const { cfg } = useConfig();
+  const topicColor = useTopicColor();
   const what = teaser.entity === 'episodes' ? 'episode' : 'report';
   useTitle(teaser.entity === 'episodes' && teaser.number ? `EP ${teaser.number}: ${teaser.title}` : teaser.title);
   const early = teaser.access === 'public' && teaser.publicAt;
@@ -83,7 +83,7 @@ export function MembersDoor({ teaser }: Readonly<{ teaser: Teaser }>) {
   return (
     <section aria-labelledby="door-title" className="on-dark" style={sx('background:#081230;color:#F7F8FC')}>
       <div className="wrap" style={sx('max-width:1100px;margin:0 auto;padding:48px 32px 80px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:40px;align-items:center')}>
-        <div style={{ ...sx('position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden'), background: TOPIC_COVERS[teaser.topic] }}>
+        <div style={{ ...sx('position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden'), background: topicColor(teaser.topic) }}>
           {teaser.image && <img src={teaser.image.url} alt="" style={sx('width:100%;height:100%;object-fit:cover;opacity:0.45;filter:blur(2px)')} />}
           <span aria-hidden="true" style={sx('position:absolute;inset:0;display:grid;place-items:center')}>
             <span style={sx('width:76px;height:76px;border-radius:999px;background:rgba(8,18,48,0.8);display:grid;place-items:center')}>

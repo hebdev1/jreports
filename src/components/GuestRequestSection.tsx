@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { submitGuestRequest } from '../lib/api';
-import { useConfig } from '../lib/content';
+import { useConfig, useTopics } from '../lib/content';
 import { sx } from '../lib/sx';
 import { darkChip } from '../lib/theme';
-import { LANGUAGES, TOPICS } from '../lib/types';
+import { LANGUAGES } from '../lib/types';
 import { useSubmit } from '../lib/useSubmit';
 import { GUEST_FORMATS, hasErrors, validateGuest, type Errors, type GuestInput } from '../lib/validation';
 import { MediaImg } from './Img';
 import { Chip, ChipGroup, EYEBROW, Field, FormAlert, Honeypot, Spinner, TextArea, focusFirstError } from './ui';
 
-const EMPTY: GuestInput = { fullName: '', titleOrg: '', email: '', phone: '', topic: 'Haiti', languages: ['English'], format: 'One-on-one interview', links: '', pitch: '' };
+const EMPTY: GuestInput = { fullName: '', titleOrg: '', email: '', phone: '', topic: '', languages: ['English'], format: 'One-on-one interview', links: '', pitch: '' };
 
 /** "Request to be a guest on James Reports" — shown at the foot of every page. */
 export function GuestRequestSection() {
@@ -20,6 +20,9 @@ export function GuestRequestSection() {
   const submit = useSubmit<string>();
   const doneRef = useRef<HTMLHeadingElement>(null);
   const set = <K extends keyof GuestInput>(k: K, v: GuestInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const topics = useTopics();
+  // The first topic is chosen until the visitor picks one (or if theirs left the list).
+  const topic = topics.some((t) => t.name === form.topic) ? form.topic : (topics[0]?.name ?? '');
 
   useEffect(() => {
     if (submit.done) doneRef.current?.focus();
@@ -27,13 +30,13 @@ export function GuestRequestSection() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const errs = validateGuest(form);
+    const errs = validateGuest({ ...form, topic });
     setErrors(errs);
     if (hasErrors(errs)) {
       focusFirstError(e.currentTarget as HTMLFormElement);
       return;
     }
-    void submit.run(() => submitGuestRequest({ ...form, website }));
+    void submit.run(() => submitGuestRequest({ ...form, topic, website }));
   };
 
   const label = EYEBROW + ';color:#8E9AC0';
@@ -82,8 +85,8 @@ export function GuestRequestSection() {
                 <Field dark hideLabel label="Phone (optional)" type="tel" placeholder="Phone" autoComplete="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} error={errors.phone} />
               </div>
               <ChipGroup label="Topic" labelCss={label} dark error={errors.topic}>
-                {TOPICS.map((t) => (
-                  <Chip key={t} on={form.topic === t} onClick={() => set('topic', t)} css="border-radius:999px;padding:8px 14px;font-size:13px;font-weight:500" look={darkChip}>
+                {topics.map(({ name: t }) => (
+                  <Chip key={t} on={topic === t} onClick={() => set('topic', t)} css="border-radius:999px;padding:8px 14px;font-size:13px;font-weight:500" look={darkChip}>
                     {t}
                   </Chip>
                 ))}

@@ -1,5 +1,6 @@
 import { Archive, AudioLines, Clapperboard, FileText, Film, Handshake, ImageIcon, Newspaper, Video } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { Controller, useFieldArray, useWatch, type Control, type FieldValues, type Path, type UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 import { FormSection, SelectField, TextAreaField, TextField } from '@/admin/components/form';
@@ -10,21 +11,41 @@ import { Checkbox } from '@/admin/components/ui/checkbox';
 import { Input } from '@/admin/components/ui/input';
 import { useMediaByIds } from '@/admin/lib/data';
 import { formatDay, todayIso } from '@/admin/lib/format';
+import { useTopicOptions } from '@/admin/lib/topics';
 import { hasText, isRichDoc, readMinutes, type RichDoc } from '@/lib/richtext';
-import { LANG_CODES, TOPICS } from '@/lib/types';
+import { LANG_CODES } from '@/lib/types';
 import type { CollectionDef, ContentRow } from './framework';
 import { isHttps, parseClock, slugify, toClock, youtubeId } from './helpers';
 
 // The article editor (TipTap) is large; it loads only when a report is opened.
 const RichTextEditor = lazy(() => import('@/admin/components/rich-text-editor').then((m) => ({ default: m.RichTextEditor })));
 
-const TOPIC_OPTIONS = TOPICS.map((t) => ({ value: t, label: t }));
 const LANG_OPTIONS = [
   { value: 'EN', label: 'English' },
   { value: 'FR', label: 'Français' },
   { value: 'KR', label: 'Kreyòl' },
   { value: 'ES', label: 'Español' },
 ];
+/** The Topic menu of the episode and report editors: the topics managed in Content → Topics. */
+function TopicField<T extends FieldValues>({ control, disabled }: Readonly<{ control: Control<T>; disabled: boolean }>) {
+  const options = useTopicOptions();
+  return (
+    <SelectField
+      control={control}
+      name={'topic' as Path<T>}
+      label="Topic"
+      required
+      options={options}
+      disabled={disabled}
+      description={
+        <>
+          Add or rename topics in <Link to="/admin/topics" className="underline underline-offset-2">Topics</Link>.
+        </>
+      }
+    />
+  );
+}
+
 const LANG_LABEL = Object.fromEntries(LANG_OPTIONS.map((o) => [o.value, o.label]));
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -95,7 +116,7 @@ const episodeSchema = z
     title: z.string().trim().min(1, 'Enter a title.').max(200, 'Keep the title under 200 characters.'),
     dek: z.string().trim().max(600, 'Keep the summary under 600 characters.'),
     guest: z.string().trim().max(200, 'Keep this under 200 characters.'),
-    topic: z.enum(TOPICS, { error: 'Choose a topic.' }),
+    topic: z.string().min(1, 'Choose a topic.'),
     language: z.enum(LANG_CODES, { error: 'Choose a language.' }),
     duration: z.string().trim().regex(CLOCK, 'Use minutes:seconds, e.g. 58:12, or h:mm:ss.').refine((v) => parseClock(v) > 0, 'Enter a duration longer than 0:00.'),
     published_on: z.string().regex(DAY, 'Choose the release date.'),
@@ -123,7 +144,7 @@ interface EpisodeRow extends ContentRow, Partial<AccessRow> {
   title: string;
   dek: string;
   guest: string;
-  topic: (typeof TOPICS)[number];
+  topic: string;
   language: (typeof LANG_CODES)[number];
   duration_seconds: number;
   published_on: string;
@@ -169,7 +190,7 @@ function EpisodeFields({ form, disabled, isNew }: Readonly<{ form: UseFormReturn
         <TextAreaField control={control} name="dek" label="Summary" description="One or two sentences shown under the title." max={600} disabled={disabled} />
         <TextField control={control} name="guest" label="Guest line" description="E.g. “With an immigration attorney”." max={200} disabled={disabled} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField control={control} name="topic" label="Topic" required options={TOPIC_OPTIONS} disabled={disabled} />
+          <TopicField control={control} disabled={disabled} />
           <SelectField control={control} name="language" label="Language" required options={LANG_OPTIONS} disabled={disabled} />
           <TextField control={control} name="published_on" label="Release date" type="date" required disabled={disabled} description="Episodes are listed newest first by this date." />
           <TextField control={control} name="duration" label="Duration" required placeholder="58:12" disabled={disabled} />
@@ -291,7 +312,7 @@ export const episodesDef: CollectionDef<EpisodeForm, EpisodeRow> = {
     { value: 'title', label: 'Title A–Z', column: 'title', ascending: true },
   ],
   filters: [
-    { key: 'topic', label: 'Topic', options: TOPIC_OPTIONS },
+    { key: 'topic', label: 'Topic', options: useTopicOptions },
     { key: 'language', label: 'Language', options: LANG_OPTIONS },
   ],
   columns: [
@@ -329,7 +350,7 @@ export const episodesDef: CollectionDef<EpisodeForm, EpisodeRow> = {
   ],
   schema: episodeSchema,
   empty: () => ({
-    id: '', number: null as unknown as number, title: '', dek: '', guest: '', topic: 'Haiti', language: 'EN', duration: '', published_on: todayIso(),
+    id: '', number: null as unknown as number, title: '', dek: '', guest: '', topic: '', language: 'EN', duration: '', published_on: todayIso(),
     youtube: '', audio_url: '', video_id: null, chapters: [], image_id: null, seo_title: '', seo_description: '', access: 'public', early: '0',
   }),
   fromRow: (r) => ({
@@ -359,7 +380,7 @@ const reportSchema = z
     id: z.string().trim().min(1, 'Enter a slug.').max(120).regex(SLUG, 'Use lowercase letters, numbers and hyphens.'),
     title: z.string().trim().min(1, 'Enter a title.').max(200),
     dek: z.string().trim().max(600),
-    topic: z.enum(TOPICS, { error: 'Choose a topic.' }),
+    topic: z.string().min(1, 'Choose a topic.'),
     author: z.string().trim().max(120, 'Keep the byline under 120 characters.'),
     read_minutes: z.number({ error: 'Enter the reading time.' }).int().min(1, 'At least 1 minute.').max(120, 'At most 120 minutes.'),
     published_on: z.string().regex(DAY, 'Choose the publication date.'),
@@ -379,7 +400,7 @@ interface ReportRow extends ContentRow, Partial<AccessRow> {
   id: string;
   title: string;
   dek: string;
-  topic: (typeof TOPICS)[number];
+  topic: string;
   author: string;
   read_minutes: number;
   published_on: string;
@@ -409,7 +430,7 @@ function ReportFields({ form, disabled, isNew }: Readonly<{ form: UseFormReturn<
         <TextField control={control} name="title" label="Title" required max={200} disabled={disabled} />
         <TextAreaField control={control} name="dek" label="Summary" description="Shown under the title on the site and in lists." max={600} disabled={disabled} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField control={control} name="topic" label="Topic" required options={TOPIC_OPTIONS} disabled={disabled} />
+          <TopicField control={control} disabled={disabled} />
           <TextField control={control} name="author" label="Byline" placeholder="James Pierre" max={120} disabled={disabled} description="Leave empty to show “James Reports”." />
           <TextField control={control} name="published_on" label="Publication date" type="date" required disabled={disabled} />
           <TextField
@@ -497,7 +518,7 @@ export const reportsDef: CollectionDef<ReportForm, ReportRow> = {
     { value: 'updated', label: 'Recently edited', column: 'updated_at', ascending: false },
     { value: 'title', label: 'Title A–Z', column: 'title', ascending: true },
   ],
-  filters: [{ key: 'topic', label: 'Topic', options: TOPIC_OPTIONS }],
+  filters: [{ key: 'topic', label: 'Topic', options: useTopicOptions }],
   columns: [
     { header: 'Report', className: 'w-[50%]', cell: (r) => r.title },
     { header: 'Topic', className: 'hidden md:table-cell', cell: (r) => r.topic },
@@ -519,7 +540,7 @@ export const reportsDef: CollectionDef<ReportForm, ReportRow> = {
     },
   ],
   schema: reportSchema,
-  empty: () => ({ id: '', title: '', dek: '', topic: 'Haiti', author: '', read_minutes: 5, published_on: todayIso(), url: '', body: null, image_id: null, seo_title: '', seo_description: '', access: 'public', early: '0' }),
+  empty: () => ({ id: '', title: '', dek: '', topic: '', author: '', read_minutes: 5, published_on: todayIso(), url: '', body: null, image_id: null, seo_title: '', seo_description: '', access: 'public', early: '0' }),
   fromRow: (r) => ({
     id: r.id, title: r.title, dek: r.dek ?? '', topic: r.topic, author: r.author ?? '', read_minutes: r.read_minutes, published_on: r.published_on, url: r.url ?? '',
     body: isRichDoc(r.body) ? r.body : null, image_id: r.image_id ?? null, seo_title: r.seo_title ?? '', seo_description: r.seo_description ?? '', ...accessFromRow(r),

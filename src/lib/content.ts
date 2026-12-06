@@ -1,8 +1,9 @@
-import { fetchArchive, fetchEpisodes, fetchMemberTier, fetchReports, fetchSiteConfig, fetchSponsors, fetchTeasers, fetchVipCredits } from './api';
+import { fetchArchive, fetchEpisodes, fetchMemberTier, fetchReports, fetchSiteConfig, fetchSponsors, fetchTeasers, fetchTopics, fetchVipCredits } from './api';
 import { useMember } from './member/session';
 import { useResource } from './resource';
 import { DEFAULT_CONFIG, type ImageSlot, type SiteConfig } from './siteConfig';
-import type { PublicMedia } from './types';
+import { C, LAUNCH_TOPICS } from './theme';
+import type { PublicMedia, TopicInfo } from './types';
 
 export const useEpisodes = () => useResource('episodes', fetchEpisodes);
 export const useReports = () => useResource('reports', fetchReports);
@@ -13,6 +14,18 @@ export const useSiteConfig = () => useResource('config', fetchSiteConfig);
 export const useTeasers = () => useResource('teasers', fetchTeasers);
 /** VIP members thanked in the credits. */
 export const useVipCredits = () => useResource('credits', fetchVipCredits);
+
+/** The topics in display order: the list managed in the admin once loaded, the launch topics meanwhile. */
+export function useTopics(): readonly TopicInfo[] {
+  const r = useResource('topics', fetchTopics);
+  return r.status === 'ready' ? r.data : LAUNCH_TOPICS;
+}
+
+/** The cover colour of a topic (the site's ink colour for a name that isn't in the list). */
+export function useTopicColor(): (name: string) => string {
+  const topics = useTopics();
+  return (name) => topics.find((t) => t.name === name)?.color ?? C.ink;
+}
 
 /** The visitor's plan level: 0 free or signed out, 1 Supporter, 2 VIP. */
 export function useMemberTier(): 0 | 1 | 2 {

@@ -19,6 +19,7 @@ import { BriefingAdminPage, BriefingsAdminPage, EventPage, EventsPage } from './
 import { PledgePage, PledgeRedirect, SupportersPage, VipRedirect } from './routes/supporters';
 import { AboutSettingsPage, BrandSettingsPage, HeaderSettingsPage, HomeSettingsPage, MembersSettingsPage, WatchSettingsPage } from './routes/site';
 import { TeamPage } from './routes/team';
+import { TopicsPage } from './routes/topics';
 
 function Root() {
   return (
@@ -54,6 +55,7 @@ export const adminRoutes: RouteObject[] = [
           { index: true, element: <OverviewPage /> },
           collection(episodesDef as never, 'Episodes'),
           collection(reportsDef as never, 'Reports'),
+          { path: 'topics', handle: { crumb: 'Topics' }, element: <TopicsPage /> },
           collection(archiveDef as never, 'Archive'),
           collection(sponsorsDef as never, 'Sponsors'),
           { path: 'media', handle: { crumb: 'Media library' }, element: <MediaPage /> },

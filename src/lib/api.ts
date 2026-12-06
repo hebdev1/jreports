@@ -1,7 +1,7 @@
 import { mergeConfig, type SiteConfig } from './siteConfig';
 import { supabase } from './supabase';
 import { isRichDoc } from './richtext';
-import type { Access, ArchiveItem, Chapter, Episode, LangCode, PublicMedia, Report, ReportArticle, Sponsor, Teaser, Topic } from './types';
+import type { Access, ArchiveItem, Chapter, Episode, LangCode, PublicMedia, Report, ReportArticle, Sponsor, Teaser, Topic, TopicInfo } from './types';
 import type { BookingInput, GuestInput, NewsletterInput, PledgeInput, ReleaseInput } from './validation';
 
 const TIMEOUT_MS = 15_000;
@@ -235,6 +235,12 @@ export async function fetchSponsors(): Promise<Sponsor[]> {
     id: r.id, name: r.name, nameAccent: r.name_accent, tagline: r.tagline, websiteUrl: r.website_url, phone: r.phone,
     image: r.image, thanksText: r.thanks_text, thanksImage: r.thanks_image, placements: r.placements ?? [],
   }));
+}
+
+/** The topics managed in the admin, in display order. */
+export async function fetchTopics(): Promise<TopicInfo[]> {
+  const rows = await select(() => client().from('topics').select('name, description, color').order('sort_order', { ascending: true }).order('name', { ascending: true }).abortSignal(signal()));
+  return rows as TopicInfo[];
 }
 
 export interface PublicConfig {

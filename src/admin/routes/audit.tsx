@@ -18,6 +18,7 @@ const PAGE_SIZE = 50;
 export const AUDIT_ENTITIES: Record<string, { label: string; link?: (id: string) => string }> = {
   episodes: { label: 'Episode', link: (id) => `/admin/episodes/${id}` },
   reports: { label: 'Report', link: (id) => `/admin/reports/${id}` },
+  topics: { label: 'Topic', link: () => '/admin/topics' },
   archive_items: { label: 'Archive item', link: (id) => `/admin/archive/${id}` },
   sponsors: { label: 'Sponsor', link: (id) => `/admin/sponsors/${id}` },
   media_assets: { label: 'Media', link: () => '/admin/media' },

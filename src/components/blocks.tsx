@@ -2,7 +2,8 @@ import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { clock, shortDate } from '../lib/format';
 import { sx } from '../lib/sx';
-import { LANG_NAMES, TOPIC_COVERS } from '../lib/theme';
+import { useTopicColor } from '../lib/content';
+import { LANG_NAMES } from '../lib/theme';
 import type { ArchiveItem, Episode } from '../lib/types';
 import { AccessBadge } from './MembersDoor';
 import { canPlay, usePlayer } from './player';
@@ -55,10 +56,11 @@ function PlayButton({ ep, css, size = 11 }: Readonly<{ ep: Episode; css: string;
 /** Home page "Recent episodes" card. */
 export function EpisodeCard({ ep }: Readonly<{ ep: Episode }>) {
   const open = useCardClick(`/episodes/${ep.id}`);
+  const topicColor = useTopicColor();
   return (
     <article onClick={open} className="h-lift" style={sx('cursor:pointer;display:flex;flex-direction:column;gap:14px;transition:transform 250ms ease-out')}>
       <div style={{ position: 'relative' }}>
-        <div aria-hidden="true" style={{ ...sx('position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;padding:18px;display:flex;flex-direction:column;justify-content:space-between'), background: TOPIC_COVERS[ep.topic] }}>
+        <div aria-hidden="true" style={{ ...sx('position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;padding:18px;display:flex;flex-direction:column;justify-content:space-between'), background: topicColor(ep.topic) }}>
           <div style={sx('display:flex;justify-content:space-between;align-items:center')}>
             <span style={sx(EYEBROW + ';color:#FFFFFF')}>EP {ep.number}</span>
             <span style={sx('font-size:11px;font-weight:600;color:#081230;background:#EEF1F8;padding:3px 7px;border-radius:4px')}>{ep.language}</span>
@@ -89,9 +91,10 @@ export function EpisodeCard({ ep }: Readonly<{ ep: Episode }>) {
 /** Episodes page list row. */
 export function EpisodeRow({ ep }: Readonly<{ ep: Episode }>) {
   const open = useCardClick(`/episodes/${ep.id}`);
+  const topicColor = useTopicColor();
   return (
     <article onClick={open} className="ep-row h-row" style={sx('display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) auto;gap:28px;align-items:center;padding:24px 0;border-bottom:1px solid #E4E8F2;cursor:pointer')}>
-      <div className="ep-cover" aria-hidden="true" style={{ ...sx('aspect-ratio:16/10;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between'), background: TOPIC_COVERS[ep.topic] }}>
+      <div className="ep-cover" aria-hidden="true" style={{ ...sx('aspect-ratio:16/10;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between'), background: topicColor(ep.topic) }}>
         <span style={sx(EYEBROW + ';color:#FFFFFF')}>EP {ep.number}</span>
         <span style={sx("font-family:'Playfair Display',serif;font-style:italic;font-size:22px;color:#F7F8FC")}>{ep.topic}</span>
       </div>

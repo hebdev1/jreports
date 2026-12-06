@@ -41,6 +41,29 @@ import { formatDateTime, timeAgo } from '@/admin/lib/format';
 import { sb } from '@/admin/lib/supabase';
 import { cn } from '@/admin/lib/utils';
 
+export type FilterOptions = ReadonlyArray<{ value: string; label: string }>;
+type ListFilterDef = { key: string; label: string; options: FilterOptions | (() => FilterOptions) };
+
+/** One filter menu above a list. Each instance keeps the same filter, so a hook for its options runs in a stable order. */
+function ListFilter({ f, value, onChange }: Readonly<{ f: ListFilterDef; value: string; onChange: (v: string | null) => void }>) {
+  const options = typeof f.options === 'function' ? f.options() : f.options;
+  return (
+    <Select value={value} onValueChange={(v) => onChange(v === 'all' ? null : v)}>
+      <SelectTrigger className="w-[150px]" aria-label={f.label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">All {f.label.toLowerCase()}s</SelectItem>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 export interface ContentRow {
   status: ContentStatus;
   version: number;
@@ -61,7 +84,8 @@ export interface CollectionDef<F extends FieldValues, R extends ContentRow = Con
   titleOf: (row: R) => string;
   searchColumns: string[];
   sorts: Array<{ value: string; label: string; column: string; ascending: boolean }>;
-  filters?: Array<{ key: string; label: string; options: ReadonlyArray<{ value: string; label: string }> }>;
+  /** A filter's options are a list, or a hook returning one (e.g. the topics managed in the admin). */
+  filters?: ListFilterDef[];
   columns: Array<{ header: string; className?: string; cell: (row: R) => ReactNode }>;
   schema: ZodType<F>;
   empty: () => F;
@@ -257,19 +281,7 @@ export function CollectionList<F extends FieldValues, R extends ContentRow>({ de
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Search ${def.plural.toLowerCase()}`} aria-label={`Search ${def.plural.toLowerCase()}`} className="pl-8" />
           </div>
           {(def.filters ?? []).map((f) => (
-            <Select key={f.key} value={params.get(f.key) ?? 'all'} onValueChange={(v) => setParam(f.key, v === 'all' ? null : v)}>
-              <SelectTrigger className="w-[150px]" aria-label={f.label}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All {f.label.toLowerCase()}s</SelectItem>
-                {f.options.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ListFilter key={f.key} f={f} value={params.get(f.key) ?? 'all'} onChange={(v) => setParam(f.key, v)} />
           ))}
           <Select value={sort.value} onValueChange={(v) => setParam('sort', v === def.sorts[0].value ? null : v)}>
             <SelectTrigger className="w-[170px]" aria-label="Sort by">

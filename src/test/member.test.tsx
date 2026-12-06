@@ -32,6 +32,7 @@ vi.mock('../lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/api')>();
   return {
     ...actual,
+    fetchTopics: vi.fn(async () => [...(await import('../lib/theme')).LAUNCH_TOPICS]),
     fetchEpisodes: vi.fn(async () => []),
     fetchReports: vi.fn(async () => []),
     fetchArchive: vi.fn(async () => []),

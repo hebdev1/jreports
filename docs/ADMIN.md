@@ -122,6 +122,8 @@ Rules the database enforces whatever the UI does:
 6. **History** (revisions) lists earlier saved versions. **Load into editor** copies one back into the form so you can save it again.
 7. Archive interviews and sponsors have a **position** order. In the list, sort by position and use the arrows.
 
+**Topics** (Content → Topics) is the list of categories for episodes, reports and guest requests. Editors add a topic (name, short description, cover colour) and change its order with the arrows; it shows up at once in the Topic menus of the episode and report editors, the site’s Episodes menu and filters, and the guest request form. Renaming a topic renames it on everything that uses it. Only admins delete, and only a topic nothing uses. The colour must keep white text readable (contrast 4.5:1), because covers put white text on it.
+
 **Sponsors** have two placements: *Sponsor card* (the full-width banner) and *Thank-you block*. The card needs an image, and the thank-you block needs thank-you text. FowenNurses is already set up this way.
 
 ### Members-only and early-access content
@@ -362,6 +364,7 @@ Database (see `supabase/migrations/`):
 | `…_member_perks` | Live sessions and replies, briefings, `vip_credits()` |
 | `…_stripe_billing` | Stripe customers and processed events, the webhook's `stripe_handle_event` |
 | `…_page_copy` | Settings keys `booking`, `support`, `vip`, `awards`, `intros` (checked in the database; empty until a page is saved, so the site keeps its launch text) |
+| `…_topics` | The `topics` table (name, description, colour, order) read by everyone and edited by editors (admins delete); episodes, reports and guest requests point at a topic by name (renaming cascades, deleting one in use is refused); `admin_topic_usage()`; the guest form accepts the current topics |
 | `…_admin_phase2` | Memberships and donations recorded, corrected or deleted by hand (`admin_create_pledge`, `admin_update_pledge`, `admin_delete_pledge`; deleting only without any payment) · team control of VIP credit names (`credits_blocked`, `admin_set_member_credit`) · places on live sessions (`capacity`, a locked count on replies, editors remove replies, `event_places_left`) · members list by plan · the `legal` settings key |
 
 The first three migrations (`content_schema`, `submissions`, `seed_design_content`) create the public tables, the website's forms and the launch content.

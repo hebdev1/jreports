@@ -1,10 +1,8 @@
 import { useEffect, useId, useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent } from 'react';
 import { Link, useLocation } from 'react-router';
-import { useConfig, useEpisodes } from '../lib/content';
+import { useConfig, useEpisodes, useTopics } from '../lib/content';
 import { useMember } from '../lib/member/session';
 import { sx } from '../lib/sx';
-import { TOPIC_COVERS, TOPIC_DESC } from '../lib/theme';
-import { TOPICS } from '../lib/types';
 import { useOpenSubscribe } from './subscribe';
 import { FlagBar } from './ui';
 
@@ -71,6 +69,7 @@ export function Header() {
   const { pathname } = useLocation();
   const openSubscribe = useOpenSubscribe();
   const episodes = useEpisodes();
+  const topics = useTopics();
   const links = useNavLinks();
   const { cfg } = useConfig();
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -158,8 +157,8 @@ export function Header() {
                     <div style={sx('width:320px;background:#FFFFFF;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.14);border:1px solid #E4E8F2;overflow:hidden')}>
                       <FlagBar h={3} />
                       <div style={sx('padding:16px 18px 8px;font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#6B6B6B')}>Browse by topic</div>
-                      <div style={sx('display:flex;flex-direction:column;padding:0 8px 8px')}>
-                        {TOPICS.map((t) => (
+                      <div style={sx('display:flex;flex-direction:column;padding:0 8px 8px;max-height:min(64vh,520px);overflow-y:auto')}>
+                        {topics.map(({ name: t, description, color }) => (
                           <Link
                             key={t}
                             to={`/episodes?topic=${encodeURIComponent(t)}`}
@@ -167,10 +166,10 @@ export function Header() {
                             className="h-soft"
                             style={sx('display:grid;grid-template-columns:10px 1fr auto;gap:12px;align-items:center;text-align:left;background:none;border:0;border-radius:8px;padding:10px;cursor:pointer;color:#0B1F5C')}
                           >
-                            <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: TOPIC_COVERS[t] }} />
+                            <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: color }} />
                             <span style={sx('display:flex;flex-direction:column;gap:2px')}>
                               <span style={sx('font-size:15px;font-weight:600')}>{t}</span>
-                              <span style={sx('font-size:12px;color:#4A5578')}>{TOPIC_DESC[t]}</span>
+                              <span style={sx('font-size:12px;color:#4A5578')}>{description}</span>
                             </span>
                             <span style={sx('font-size:12px;color:#6B6B6B;font-variant-numeric:tabular-nums')}>
                               {episodes.status === 'ready' ? (

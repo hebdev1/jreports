@@ -46,7 +46,7 @@ const BODY: RichDoc = {
 };
 
 describe('report articles', () => {
-  const base = { ...reportsDef.empty(), id: 'tps-explained', title: 'TPS, explained' };
+  const base = { ...reportsDef.empty(), id: 'tps-explained', title: 'TPS, explained', topic: 'Immigration' };
 
   it('accepts a report without article text, and rejects text that is too long', () => {
     expect(reportsDef.schema.safeParse(base).success).toBe(true);

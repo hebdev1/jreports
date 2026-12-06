@@ -76,10 +76,14 @@ describe('episodes', () => {
 
   it('filters by topic and language, ignoring unknown values', () => {
     const list = [ep({ id: 'a', topic: 'Haiti', language: 'KR' }), ep({ id: 'b', topic: 'Sports', language: 'EN' }), ep({ id: 'c', topic: 'Haiti', language: 'EN' })];
-    expect(filterEpisodes(list, 'Haiti', null).map((e) => e.id)).toEqual(['a', 'c']);
-    expect(filterEpisodes(list, 'Haiti', 'KR').map((e) => e.id)).toEqual(['a']);
-    expect(filterEpisodes(list, 'Nonsense', 'XX')).toHaveLength(3);
-    expect(filterEpisodes(list, 'Sports', 'KR')).toEqual([]);
+    const topics = ['Haiti', 'Sports', 'Health'];
+    expect(filterEpisodes(list, 'Haiti', null, topics).map((e) => e.id)).toEqual(['a', 'c']);
+    expect(filterEpisodes(list, 'Haiti', 'KR', topics).map((e) => e.id)).toEqual(['a']);
+    expect(filterEpisodes(list, 'Nonsense', 'XX', topics)).toHaveLength(3);
+    expect(filterEpisodes(list, 'Sports', 'KR', topics)).toEqual([]);
+    // A topic added in the admin filters like the others; a removed one means All.
+    expect(filterEpisodes(list, 'Health', null, topics)).toEqual([]);
+    expect(filterEpisodes(list, 'Haiti', null, ['Sports'])).toHaveLength(3);
   });
 });
 

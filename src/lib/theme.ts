@@ -1,4 +1,4 @@
-import type { LangCode, Topic } from './types';
+import type { LangCode, TopicInfo } from './types';
 
 /** Colours and lookups lifted from the design's logic class. */
 export const C = {
@@ -19,25 +19,16 @@ export const C = {
   white: '#FFFFFF',
 } as const;
 
-export const TOPIC_COVERS: Record<Topic, string> = {
-  Haiti: '#00209F',
-  Immigration: '#D21034',
-  Community: '#0B1F5C',
-  Politics: '#8A0B24',
-  Culture: '#081230',
-  Sports: '#B00D2B',
-  Entertainment: '#4A5578',
-};
-
-export const TOPIC_DESC: Record<Topic, string> = {
-  Haiti: 'Politics, security and daily life',
-  Immigration: 'TPS, asylum, parole and deportation',
-  Politics: 'Elections, policy and the diaspora vote',
-  Community: 'South Florida neighborhoods and families',
-  Culture: 'Art, music and Haitian identity',
-  Sports: 'Athletes, teams and the games we follow',
-  Entertainment: 'Film, TV, music and the people behind them',
-};
+/** The topics at launch: shown while the list managed in the admin loads, or if it can't be loaded. */
+export const LAUNCH_TOPICS: readonly TopicInfo[] = [
+  { name: 'Haiti', description: 'Politics, security and daily life', color: '#00209F' },
+  { name: 'Immigration', description: 'TPS, asylum, parole and deportation', color: '#D21034' },
+  { name: 'Politics', description: 'Elections, policy and the diaspora vote', color: '#8A0B24' },
+  { name: 'Community', description: 'South Florida neighborhoods and families', color: '#0B1F5C' },
+  { name: 'Culture', description: 'Art, music and Haitian identity', color: '#081230' },
+  { name: 'Sports', description: 'Athletes, teams and the games we follow', color: '#B00D2B' },
+  { name: 'Entertainment', description: 'Film, TV, music and the people behind them', color: '#4A5578' },
+];
 
 export const LANG_NAMES: Record<LangCode, string> = { EN: 'English', FR: 'Français', KR: 'Kreyòl', ES: 'Español' };
 

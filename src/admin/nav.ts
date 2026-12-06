@@ -19,6 +19,7 @@ import {
   Palette,
   PanelTop,
   Scale,
+  Tags,
   Tv,
   TextQuote,
   UserRound,
@@ -67,6 +68,7 @@ export const NAV: NavGroup[] = [
     items: [
       { title: 'Episodes', to: '/admin/episodes', icon: Clapperboard, permission: 'view', keywords: ['podcast', 'interviews', 'audio', 'video'] },
       { title: 'Reports', to: '/admin/reports', icon: Newspaper, permission: 'view', keywords: ['articles', 'written'] },
+      { title: 'Topics', to: '/admin/topics', icon: Tags, permission: 'view', keywords: ['categories', 'topic', 'menu', 'filters', 'haiti', 'immigration', 'politics', 'sports'] },
       { title: 'Archive', to: '/admin/archive', icon: Archive, permission: 'view', keywords: ['interviews', 'the talk'] },
       { title: 'Sponsors', to: '/admin/sponsors', icon: Handshake, permission: 'view', keywords: ['partners', 'fowennurses', 'ads'] },
       { title: 'Media library', to: '/admin/media', icon: Images, permission: 'view', keywords: ['images', 'photos', 'uploads'] },

@@ -1,7 +1,14 @@
 import type { RichDoc } from './richtext';
 
-export const TOPICS = ['Haiti', 'Immigration', 'Politics', 'Community', 'Culture', 'Sports', 'Entertainment'] as const;
-export type Topic = (typeof TOPICS)[number];
+/** A topic's name. The list is managed in the admin (Content → Topics). */
+export type Topic = string;
+
+/** A topic as the site shows it: its name, the line under it in the Episodes menu and its cover colour. */
+export interface TopicInfo {
+  name: string;
+  description: string;
+  color: string;
+}
 
 export const LANG_CODES = ['EN', 'FR', 'KR', 'ES'] as const;
 export type LangCode = (typeof LANG_CODES)[number];

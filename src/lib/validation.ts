@@ -1,4 +1,4 @@
-import { LANGUAGES, TOPICS, type Language, type Topic } from './types';
+import { LANGUAGES, type Language, type Topic } from './types';
 
 // Client-side checks mirror the database functions in
 // supabase/migrations/*_submission_functions.sql, which re-validate every
@@ -142,7 +142,8 @@ export function validateGuest(f: GuestInput): Errors<GuestInput> {
   text(e, 'titleOrg', f.titleOrg, 'your title or organization', LIMITS.org);
   email(e, 'email', f.email);
   phone(e, 'phone', f.phone);
-  if (!TOPICS.includes(f.topic)) e.topic = 'Choose a topic.';
+  // The server checks the name against the topics managed in the admin.
+  if (!f.topic.trim()) e.topic = 'Choose a topic.';
   if (f.languages.length === 0) e.languages = 'Choose at least one interview language.';
   text(e, 'links', f.links, 'your links', LIMITS.links);
   text(e, 'pitch', f.pitch, 'your story or topic', LIMITS.long, true);

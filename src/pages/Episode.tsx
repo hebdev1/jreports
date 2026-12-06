@@ -7,12 +7,12 @@ import { PreviewBanner, previewLabel, SignInToPreview, usePreviewNoindex } from 
 import { EYEBROW, LoadError, Skeleton } from '../components/ui';
 import { toApiError, type ApiError } from '../lib/api';
 import { AccessBadge, MembersDoor } from '../components/MembersDoor';
-import { useChannelUrl, useConfig, useEpisodes, useMemberTier, useTeasers, useVipCredits } from '../lib/content';
+import { useChannelUrl, useConfig, useEpisodes, useMemberTier, useTeasers, useTopicColor, useVipCredits } from '../lib/content';
 import { useEpisodeVideo } from '../lib/memberVideo';
 import { clock, shortDate } from '../lib/format';
 import { fetchEpisodePreview, type EpisodePreview } from '../lib/preview';
 import { sx } from '../lib/sx';
-import { LANG_NAMES, TOPIC_COVERS } from '../lib/theme';
+import { LANG_NAMES } from '../lib/theme';
 import type { Episode as Ep } from '../lib/types';
 import { useTitle } from '../lib/useTitle';
 import NotFound from './NotFound';
@@ -105,6 +105,7 @@ function EpisodeView({ ep, banner, preview = false }: Readonly<{ ep: Ep; banner?
   const player = usePlayer();
   const { cfg, status, slot } = useConfig();
   const channel = useChannelUrl();
+  const topicColor = useTopicColor();
   const [watchingFrom, setWatchingFrom] = useState<number | null>(null);
   const [share, setShare] = useState<'idle' | 'copied' | 'failed'>('idle');
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -159,7 +160,7 @@ function EpisodeView({ ep, banner, preview = false }: Readonly<{ ep: Ep; banner?
             ← All episodes
           </Link>
           <div style={sx('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:48px;align-items:start')}>
-            <div style={{ ...sx('position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden;display:grid;place-items:center'), background: TOPIC_COVERS[ep.topic] }}>
+            <div style={{ ...sx('position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden;display:grid;place-items:center'), background: topicColor(ep.topic) }}>
               {watchingFrom !== null && video ? (
                 <video
                   ref={videoRef}

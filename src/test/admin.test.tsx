@@ -92,7 +92,7 @@ describe('content helpers', () => {
   it('validates episodes and sponsors before anything is sent', () => {
     const ep = episodesDef.schema.safeParse({ ...episodesDef.empty(), id: 'ep-49', number: 49, title: 'Next', duration: '45:00', youtube: 'nope' });
     expect(ep.success).toBe(false);
-    const ok = episodesDef.schema.safeParse({ ...episodesDef.empty(), id: 'ep-49', number: 49, title: 'Next', duration: '45:00', youtube: 'https://youtu.be/Q_oljAV4Yfs' });
+    const ok = episodesDef.schema.safeParse({ ...episodesDef.empty(), id: 'ep-49', number: 49, title: 'Next', topic: 'Haiti', duration: '45:00', youtube: 'https://youtu.be/Q_oljAV4Yfs' });
     expect(ok.success).toBe(true);
     const sponsor = sponsorsDef.schema.safeParse({ ...sponsorsDef.empty(), name: 'Acme', placements: ['home_feature'] });
     expect(sponsor.success).toBe(false);

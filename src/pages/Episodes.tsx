@@ -2,15 +2,15 @@ import { useSearchParams } from 'react-router';
 import { EpisodeRow, H1 } from '../components/blocks';
 import { MembersOnlyStrip } from '../components/MembersDoor';
 import { EYEBROW, LoadError, Skeleton } from '../components/ui';
-import { useConfig, useEpisodes } from '../lib/content';
+import { useConfig, useEpisodes, useTopics } from '../lib/content';
 import { sx } from '../lib/sx';
 import { chip, LANG_NAMES } from '../lib/theme';
-import { LANG_CODES, TOPICS, type Episode, type LangCode, type Topic } from '../lib/types';
+import { LANG_CODES, type Episode, type LangCode } from '../lib/types';
 import { useTitle } from '../lib/useTitle';
 
-/** Pure filter used by the page (and its tests). Unknown values mean "All". */
-export function filterEpisodes(list: Episode[], topic: string | null, lang: string | null): Episode[] {
-  const t = TOPICS.includes(topic as Topic) ? (topic as Topic) : null;
+/** Pure filter used by the page (and its tests). A topic or language that isn't in the lists means "All". */
+export function filterEpisodes(list: Episode[], topic: string | null, lang: string | null, topics: readonly string[]): Episode[] {
+  const t = topic && topics.includes(topic) ? topic : null;
   const l = LANG_CODES.includes(lang as LangCode) ? (lang as LangCode) : null;
   return list.filter((e) => (!t || e.topic === t) && (!l || e.language === l));
 }
@@ -19,6 +19,7 @@ export default function Episodes() {
   useTitle('Episodes');
   const { cfg } = useConfig();
   const episodes = useEpisodes();
+  const topicNames = useTopics().map((t) => t.name);
   const [params, setParams] = useSearchParams();
   const topic = params.get('topic');
   const lang = params.get('lang');
@@ -30,9 +31,9 @@ export default function Episodes() {
     setParams(next, { replace: true, preventScrollReset: true });
   };
 
-  const list = episodes.status === 'ready' ? filterEpisodes(episodes.data, topic, lang) : [];
+  const list = episodes.status === 'ready' ? filterEpisodes(episodes.data, topic, lang, topicNames) : [];
   const chipCss = 'border-radius:999px;padding:8px 16px;font-size:14px;font-weight:500;cursor:pointer';
-  const activeTopic = TOPICS.includes(topic as Topic) ? topic : null;
+  const activeTopic = topic && topicNames.includes(topic) ? topic : null;
   const activeLang = LANG_CODES.includes(lang as LangCode) ? lang : null;
 
   return (
@@ -49,7 +50,7 @@ export default function Episodes() {
           <span id="f-topic" style={sx(EYEBROW + ';color:#6B6B6B;width:90px')}>
             Topic
           </span>
-          {[null, ...TOPICS].map((t) => (
+          {[null, ...topicNames].map((t) => (
             <button key={t ?? 'all'} type="button" aria-pressed={activeTopic === t} onClick={() => setFilter('topic', t)} className="press" style={{ ...sx(chipCss), ...chip(activeTopic === t) }}>
               {t ?? 'All'}
             </button>
