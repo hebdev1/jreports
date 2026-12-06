@@ -280,7 +280,7 @@ export function TopicsPage() {
                       )}
                       <TableCell>
                         <div className="flex min-w-0 items-center gap-3">
-                          <span aria-hidden="true" className="size-3.5 shrink-0 rounded-[4px]" style={{ background: t.color }} />
+                          <span aria-hidden="true" className="size-3.5 shrink-0 rounded-[4px] ring-1 ring-inset ring-foreground/20" style={{ background: t.color }} />
                           <div className="min-w-0">
                             <p className="truncate font-medium">{t.name}</p>
                             {t.description && <p className="truncate text-[12px] text-muted-foreground">{t.description}</p>}
